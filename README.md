@@ -21,13 +21,13 @@ One-tap offline folder sync for [KOReader](https://github.com/koreader/koreader)
 
 ## Quick Start (3 steps)
 
-1. **Expose your folder on PC/NAS** (requires Python 3.10+, zero pip packages):
+1. **Expose your folder on PC/NAS** — either use the bundled server (`python3 server/library_server.py start ~/Books`, zero pip packages) or deploy the standalone self-hosted companion app [**librarysync-server**](https://github.com/pierspad/librarysync-server) (Docker/Podman/Python with cover previews, inline preview, e-reader capacity presets, and full library browser):
    ```sh
    python3 server/library_server.py start ~/Books
    ```
    It prints your **Web GUI URL** (`http://<PC-IP>:8093/`), **LAN/Tailscale URLs**, **Access token**, and a 1-line **`lsync://...` Quick setup code** (optionally pass `--write-client-json client.json`).
-   Open the built-in **Web GUI** (`http://<PC-IP>:8093/`) in any browser to choose which folders or books sync to your e-reader vs stay library-only (no symlink folder needed).
-   *(For manual symlink curation, Docker, and `systemd`, see [`server/`](server/).)*
+   Open the **Web GUI** (`http://<PC-IP>:8093/`) in any browser to choose which folders or books sync to your e-reader vs stay library-only (no symlink folder needed).
+   *(For manual symlink curation, Docker/GHCR images, and `systemd`, see [**librarysync-server**](https://github.com/pierspad/librarysync-server) or [`server/`](server/).)*
 
 2. **Install in KOReader:**
    Download `librarysync.koplugin-<version>.zip` from [Releases](https://github.com/pierspad/librarysync.koplugin/releases/latest), unzip it into `koreader/plugins/`, and restart KOReader.
