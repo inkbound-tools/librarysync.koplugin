@@ -76,6 +76,22 @@ local bad_cfg, _ = Config.load{
 }
 assert(bad_cfg == nil, "NUL token must be rejected")
 
+-- 4b. Quick setup parser (lsync:// pairing code, JSON, URL|TOKEN, bounds)
+local pairing_code = "lsync://eyJ1IjpbImh0dHA6Ly8xOTIuMTY4LjEuMTA6ODA5MyIsImh0dHA6Ly8xMDAuNjQuMC41OjgwOTMiXSwidCI6InNlY3JldF90b2tlbl8xMjM0NTYiLCJwIjozfQ"
+local q1, qerr1 = Config.parseQuickSetup(pairing_code, Json)
+assert(q1 and not qerr1, "lsync:// parse failed: " .. tostring(qerr1))
+assert(#q1.base_urls == 2 and q1.token == "secret_token_123456" and q1.parallel_downloads == 3)
+local q2, qerr2 = Config.parseQuickSetup('{"server_url":"http://192.168.1.9:8093","token":"tok_abc123"}', Json)
+assert(q2 and not qerr2 and q2.base_urls[1] == "http://192.168.1.9:8093" and q2.token == "tok_abc123")
+local q3, qerr3 = Config.parseQuickSetup("http://100.70.1.2:8093|tok_xyz789", Json)
+assert(q3 and not qerr3 and q3.base_urls[1] == "http://100.70.1.2:8093" and q3.token == "tok_xyz789")
+assert(Config.parseQuickSetup("bad input", Json) == nil)
+assert(Config.load{
+    settings = { server_url = "http://192.168.1.5:8093", token = "ok_token", parallel_downloads = 99 },
+    default_destination = temp .. "/Library",
+    Json = Json,
+}.parallel_downloads == 4, "parallel_downloads must clamp to 4")
+
 -- 5. Checksum cache + newline filename roundtrip + ownership journal
 local engine = SyncEngine:new{
     destination = temp .. "/Library",

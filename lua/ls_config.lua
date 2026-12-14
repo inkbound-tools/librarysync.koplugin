@@ -139,6 +139,9 @@ function M.load(opts)
         backup_sidecars = true
     end
 
+    local parallel = tonumber(settings.parallel_downloads) or tonumber(file_cfg.parallel_downloads) or 2
+    parallel = math.max(1, math.min(4, math.floor(parallel)))
+
     return {
         version = 1,
         library_id = library_id,
@@ -149,6 +152,89 @@ function M.load(opts)
         reserve_bytes = reserve_bytes,
         use_tailscale = use_tailscale,
         backup_sidecars = backup_sidecars == true,
+        parallel_downloads = parallel,
+    }
+end
+
+function M.parseQuickSetup(raw, Json)
+    if type(raw) ~= "string" then
+        return nil, _("Quick setup input is empty.")
+    end
+    local trimmed = raw:gsub("^%s+", ""):gsub("%s+$", "")
+    if trimmed == "" then
+        return nil, _("Quick setup input is empty.")
+    end
+
+    local data
+    if trimmed:sub(1, 8):lower() == "lsync://" then
+        local payload = Util.base64UrlDecode(trimmed:sub(9))
+        if not payload then
+            return nil, _("Invalid quick setup code.")
+        end
+        local ok, decoded = pcall(Json.decode, payload)
+        if not ok or type(decoded) ~= "table" then
+            return nil, _("Invalid quick setup code.")
+        end
+        data = decoded
+    elseif trimmed:sub(1, 1) == "{" then
+        local ok, decoded = pcall(Json.decode, trimmed)
+        if not ok or type(decoded) ~= "table" then
+            return nil, _("Invalid JSON quick setup configuration.")
+        end
+        data = decoded
+    else
+        local url_part, tok_part = trimmed:match("^([^|%s]+)[|%s]+([^|%s]+)$")
+        if url_part and tok_part then
+            data = { server_url = url_part, token = tok_part }
+        end
+    end
+
+    if type(data) ~= "table" then
+        return nil, _("Paste an lsync:// code, URL|TOKEN, or JSON snippet.")
+    end
+
+    local urls = M.normalizeUrls(data.u or data.base_urls, data.server_url or data.url)
+    if #urls == 0 then
+        return nil, _("Invalid server URL in quick setup.")
+    end
+    for idx, url in ipairs(urls) do
+        if not M.validateUrl(url) then
+            return nil, _("Invalid server URL in quick setup.")
+        end
+    end
+
+    local token = data.t or data.token
+    if type(token) ~= "string" then
+        return nil, _("Access token missing in quick setup.")
+    end
+    token = token:gsub("%s+$", "")
+    if token == "" or token:find("[\r\n%z]") then
+        return nil, _("Invalid access token in quick setup.")
+    end
+
+    local destination = data.d or data.destination
+    if destination ~= nil then
+        if type(destination) ~= "string" or not M.validateDestination(destination) then
+            return nil, _("Invalid destination folder in quick setup.")
+        end
+        destination = destination:gsub("/+$", "")
+    end
+
+    local parallel = data.p or data.parallel_downloads
+    if parallel ~= nil then
+        parallel = tonumber(parallel)
+        if not parallel then
+            return nil, _("Invalid parallel downloads value.")
+        end
+        parallel = math.max(1, math.min(4, math.floor(parallel)))
+    end
+
+    return {
+        server_url = table.concat(urls, ", "),
+        base_urls = urls,
+        token = token,
+        destination = destination,
+        parallel_downloads = parallel,
     }
 end
 

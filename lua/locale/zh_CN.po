@@ -1,6 +1,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Library Sync for KOReader v0.1.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-14 11:50+0100\n"
 "PO-Revision-Date: 2026-12-14 01:48+0100\n"
 "Last-Translator: pierspad\n"
 "Language-Team: zh_CN\n"
@@ -9,44 +11,185 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-msgid "Invalid client.json configuration."
-msgstr "client.json 配置无效。"
+msgid "1 (Safe / low RAM)"
+msgstr "1 (安全 / 低内存)"
 
-msgid "Server URL not configured. Open Tools -> Library Sync -> Settings."
-msgstr "未配置服务器 URL。请打开 工具 -> Library Sync -> 设置。"
+msgid ""
+"1. Expose a folder on your PC or NAS:\n"
+"   python3 server/library_server.py start ~/Books\n"
+"\n"
+"2. Copy the printed lsync://... code (or URL + token).\n"
+"   Use your LAN IP at home, or your 100.x.y.z Tailscale IP anywhere (Tailscale mode Auto turns Tailscale on only when needed).\n"
+"\n"
+"3. In KOReader open Quick setup and paste the code, or place client.json in:\n"
+"   koreader/settings/librarysync/client.json\n"
+"\n"
+"4. Tap Test server connection, then Sync library now. Only the chosen folder is mirrored; personal files and .sdr notes stay safe."
+msgstr ""
+"1. 在电脑或 NAS 上共享书库文件夹：\n"
+"   python3 server/library_server.py start ~/Books\n"
+"\n"
+"2. 复制显示的 lsync://... 代码（或 URL + 令牌）。\n"
+"   在家使用局域网 IP，在外使用 Tailscale IP (100.x.y.z)（自动模式仅在需要时开启 Tailscale）。\n"
+"\n"
+"3. 在 KOReader 打开“快速设置”粘贴代码，或将 client.json 放到：\n"
+"   koreader/settings/librarysync/client.json\n"
+"\n"
+"4. 点击“测试服务器连接”，再点击“立即同步”。个人文件和 .sdr 笔记均受保护。"
 
-msgid "Invalid server URL in configuration."
-msgstr "配置中的服务器 URL 无效。"
+msgid "2 (Balanced, default)"
+msgstr "2 (均衡，默认)"
+
+msgid "3 (Fast)"
+msgstr "3 (快速)"
+
+msgid "4 (Maximum)"
+msgstr "4 (最大)"
+
+msgid "A sidecar folder contains unsafe characters; no files will be removed."
+msgstr "笔记文件夹包含不安全字符；不会删除任何文件。"
+
+msgid "Access token"
+msgstr "访问令牌"
+
+msgid "Access token missing in quick setup."
+msgstr "快速设置中缺少访问令牌。"
 
 msgid "Access token not configured. Open Tools -> Library Sync -> Settings."
 msgstr "未配置访问令牌。请打开 工具 -> Library Sync -> 设置。"
 
-msgid "Invalid access token in configuration."
-msgstr "配置中的访问令牌无效。"
+#, lua-format
+msgid "Access token: %s"
+msgstr "访问令牌: %s"
 
-msgid "Invalid library_id in configuration."
-msgstr "配置中的 library_id 无效。"
+msgid "Always"
+msgstr "始终"
 
-msgid "Invalid destination folder."
-msgstr "目标文件夹无效。"
+msgid "Apply"
+msgstr "应用"
+
+msgid "Auto (Tailscale URLs only)"
+msgstr "自动 (仅 Tailscale URL)"
+
+msgid "Backup .sdr notes before replacing or removing"
+msgstr "替换或删除前备份 .sdr 笔记"
+
+msgid "Book server unreachable or request unauthorized."
+msgstr "无法连接到书库服务器或请求未授权。"
+
+msgid "Cancel"
+msgstr "取消"
+
+msgid "Checking connection and library…"
+msgstr "正在检查连接和书库…"
 
 msgid "Configured size limits are out of allowed bounds."
 msgstr "配置的大小限制超出允许范围。"
 
-msgid "Unable to read server manifest."
-msgstr "无法读取服务器清单。"
+#, lua-format
+msgid "Connected! Server has %d books (%.2f GiB). Local free space: %.2f GiB."
+msgstr "已连接！服务器共有 %d 本书 (%.2f GiB)。本地可用空间: %.2f GiB。"
 
-msgid "Server manifest is invalid or incomplete."
-msgstr "服务器清单无效或不完整。"
+msgid "Connecting Tailscale to reach your library…"
+msgstr "正在连接 Tailscale 以访问书库…"
 
-msgid "Server returned a different library than the configured one."
-msgstr "服务器返回的书库与已配置的书库不一致。"
+msgid "Destination folder"
+msgstr "目标文件夹"
 
-msgid "Server returned an empty library; no local files will be removed."
-msgstr "服务器返回了空书库；不会删除任何本地文件。"
+msgid "Destination folder contains a symlink or unsafe path."
+msgstr "目标文件夹包含符号链接或不安全路径。"
 
-msgid "Safety limits returned by server exceed local limits."
-msgstr "服务器的安全限制超过了本地限制。"
+msgid "Destination folder is unsafe."
+msgstr "目标文件夹不安全。"
+
+msgid "Destination folder unavailable."
+msgstr "目标文件夹不可用。"
+
+#, lua-format
+msgid "Destination: %s"
+msgstr "目标目录: %s"
+
+msgid "Download interrupted for: "
+msgstr "下载已中断: "
+
+msgid "Error starting sync. Retry to resume."
+msgstr "启动同步出错。请重试以继续。"
+
+#, lua-format
+msgid "Existing file modified locally: %s. Not overwritten."
+msgstr "本地已有文件被修改: %s。未覆盖。"
+
+msgid "Failed to copy local sidecar notes for: "
+msgstr "复制本地笔记失败: "
+
+msgid "Insufficient free space to respect the configured safety reserve."
+msgstr "剩余空间不足，无法保留配置的安全预留空间。"
+
+msgid "Invalid JSON quick setup configuration."
+msgstr "快速设置的 JSON 配置无效。"
+
+msgid "Invalid access token in configuration."
+msgstr "配置中的访问令牌无效。"
+
+msgid "Invalid access token in quick setup."
+msgstr "快速设置中的访问令牌无效。"
+
+msgid "Invalid client.json configuration."
+msgstr "client.json 配置无效。"
+
+msgid "Invalid destination folder in quick setup."
+msgstr "快速设置中的目标文件夹无效。"
+
+msgid "Invalid destination folder."
+msgstr "目标文件夹无效。"
+
+msgid "Invalid library_id in configuration."
+msgstr "配置中的 library_id 无效。"
+
+msgid "Invalid parallel downloads value."
+msgstr "并发下载数无效。"
+
+msgid "Invalid quick setup code."
+msgstr "快速设置代码无效。"
+
+msgid "Invalid server URL in configuration."
+msgstr "配置中的服务器 URL 无效。"
+
+msgid "Invalid server URL in quick setup."
+msgstr "快速设置中的服务器 URL 无效。"
+
+msgid "Invalid sidecar list; no files will be removed."
+msgstr "笔记列表无效；不会删除任何文件。"
+
+msgid "Library Sync"
+msgstr "Library Sync"
+
+msgid "Library exceeds configured safety limit."
+msgstr "书库超过了配置的安全限制。"
+
+msgid "Library exceeds the configured size limit. No files were modified."
+msgstr "书库超过配置的大小限制。未修改任何文件。"
+
+msgid "Library info & status"
+msgstr "书库信息与状态"
+
+msgid "Local copy failed for: "
+msgstr "本地复制失败: "
+
+msgid "Local copy verification failed for: "
+msgstr "本地复制校验失败: "
+
+msgid "Local file candidate is a symlink."
+msgstr "本地候选文件是符号链接。"
+
+msgid "Local file changed during sync."
+msgstr "同步期间本地文件发生了变化。"
+
+msgid "Local file changed during transfer."
+msgstr "传输期间本地文件发生了变化。"
+
+msgid "Local file changed during transfer: "
+msgstr "传输期间本地文件发生变化: "
 
 msgid "Manifest contains an invalid file path or entry."
 msgstr "清单包含无效的文件路径或条目。"
@@ -54,29 +197,108 @@ msgstr "清单包含无效的文件路径或条目。"
 msgid "Manifest contains case-colliding file paths."
 msgstr "清单包含仅大小写不同的重复路径。"
 
-msgid "Library exceeds configured safety limit."
-msgstr "书库超过了配置的安全限制。"
-
 msgid "Manifest declared total size does not match file sizes."
 msgstr "清单声明的总大小与文件大小不匹配。"
 
-msgid "Unable to prepare secure connection config."
-msgstr "无法准备安全连接配置。"
+#, lua-format
+msgid "Max library size: %d GiB"
+msgstr "最大书库大小: %d GiB"
 
-msgid "Book server unreachable or request unauthorized."
-msgstr "无法连接到书库服务器或请求未授权。"
+#, lua-format
+msgid "Minimum free space: %d GiB"
+msgstr "最小可用空间: %d GiB"
 
-msgid "Sidecar notes backup failed; no files will be removed."
-msgstr ".sdr 笔记备份失败；不会删除任何文件。"
+msgid "Mirror a curated folder from your book server onto KOReader with SHA-256 verification and sidecar backup."
+msgstr "将书库服务器中选定的文件夹同步到 KOReader，支持 SHA-256 校验与笔记备份。"
 
-msgid "Invalid sidecar list; no files will be removed."
-msgstr "笔记列表无效；不会删除任何文件。"
+msgid "Never"
+msgstr "从不"
 
-msgid "A sidecar folder contains unsafe characters; no files will be removed."
-msgstr "笔记文件夹包含不安全字符；不会删除任何文件。"
+msgid "No sync has been run yet."
+msgstr "尚未执行过同步。"
 
-msgid "Unable to prepare sidecar backup."
-msgstr "无法准备笔记备份。"
+msgid "Obsolete file changed during sync; preserved."
+msgstr "同步期间过时文件发生变化；已保留。"
+
+msgid "Obsolete file removed but ownership journal update failed; retry."
+msgstr "已删除过时文件但记录更新失败；请重试。"
+
+#, lua-format
+msgid "Parallel downloads: %d"
+msgstr "并发下载数: %d"
+
+msgid "Paste an lsync:// code, URL|TOKEN, or JSON snippet."
+msgstr "请粘贴 lsync:// 代码、URL|TOKEN 或 JSON。"
+
+msgid "Quick setup (paste code or JSON)"
+msgstr "快速设置（粘贴代码或 JSON）"
+
+msgid "Quick setup applied. Tap Test server connection next."
+msgstr "快速设置已应用。请点击“测试服务器连接”。"
+
+msgid "Quick setup input is empty."
+msgstr "快速设置输入为空。"
+
+msgid "SHA-256 verification failed for: "
+msgstr "SHA-256 校验失败: "
+
+msgid "Safety limits returned by server exceed local limits."
+msgstr "服务器的安全限制超过了本地限制。"
+
+msgid "Save"
+msgstr "保存"
+
+msgid "Server URL"
+msgstr "服务器 URL"
+
+msgid "Server URL not configured. Open Tools -> Library Sync -> Settings."
+msgstr "未配置服务器 URL。请打开 工具 -> Library Sync -> 设置。"
+
+#, lua-format
+msgid "Server URL: %s"
+msgstr "服务器 URL: %s"
+
+msgid "Server did not confirm sidecar backup; no files will be removed."
+msgstr "服务器未确认笔记备份；不会删除任何文件。"
+
+msgid "Server manifest is invalid or incomplete."
+msgstr "服务器清单无效或不完整。"
+
+msgid "Server returned a different library than the configured one."
+msgstr "服务器返回的书库与已配置的书库不一致。"
+
+msgid "Server returned a different library; aborted for safety."
+msgstr "服务器返回了其他书库；为安全起见已中止。"
+
+msgid "Server returned an empty library; no local files will be removed."
+msgstr "服务器返回了空书库；不会删除任何本地文件。"
+
+#, lua-format
+msgid ""
+"Server: %s\n"
+"Destination: %s\n"
+"Parallel downloads: %d\n"
+"Tailscale: %s\n"
+"Config file: %s\n"
+"Free space: %s\n"
+"Last sync: %s"
+msgstr ""
+"服务器: %s\n"
+"目标路径: %s\n"
+"并发下载数: %d\n"
+"Tailscale: %s\n"
+"配置文件: %s\n"
+"可用空间: %s\n"
+"上次同步: %s"
+
+msgid "Setting saved."
+msgstr "设置已保存。"
+
+msgid "Settings"
+msgstr "设置"
+
+msgid "Setup guide"
+msgstr "设置指南"
 
 msgid "Sidecar archive creation failed; no files will be removed."
 msgstr "创建笔记归档失败；不会删除任何文件。"
@@ -87,129 +309,17 @@ msgstr "笔记备份超过 64 MiB；不会删除任何文件。"
 msgid "Sidecar backup upload failed; no files will be removed."
 msgstr "笔记备份上传失败；不会删除任何文件。"
 
-msgid "Server did not confirm sidecar backup; no files will be removed."
-msgstr "服务器未确认笔记备份；不会删除任何文件。"
-
-msgid "Unsafe library path; no file overwritten."
-msgstr "书库路径不安全；未覆盖任何文件。"
-
-msgid "Unable to create library subfolder."
-msgstr "无法创建书库子文件夹。"
-
-msgid "Local file changed during transfer."
-msgstr "传输期间本地文件发生了变化。"
-
-msgid "Unable to finalize downloaded file."
-msgstr "无法完成已下载文件的保存。"
-
-msgid "Download interrupted for: "
-msgstr "下载已中断: "
-
-msgid "Size mismatch for: "
-msgstr "文件大小不匹配: "
-
-msgid "SHA-256 verification failed for: "
-msgstr "SHA-256 校验失败: "
-
-msgid "Local file changed during transfer: "
-msgstr "传输期间本地文件发生变化: "
-
-msgid "Unable to finalize downloaded file: "
-msgstr "无法完成文件保存: "
-
-msgid "Server returned a different library; aborted for safety."
-msgstr "服务器返回了其他书库；为安全起见已中止。"
-
-msgid "Destination folder contains a symlink or unsafe path."
-msgstr "目标文件夹包含符号链接或不安全路径。"
-
-msgid "Unsafe library path: "
-msgstr "不安全的书库路径: "
-
-#, lua-format
-msgid "Existing file modified locally: %s. Not overwritten."
-msgstr "本地已有文件被修改: %s。未覆盖。"
-
-msgid "Unsafe obsolete path; no files removed."
-msgstr "过时文件路径不安全；未删除任何文件。"
-
-msgid "Unable to check available storage space."
-msgstr "无法检查可用存储空间。"
-
-msgid "Insufficient free space to respect the configured safety reserve."
-msgstr "剩余空间不足，无法保留配置的安全预留空间。"
-
-msgid "Destination folder unavailable."
-msgstr "目标文件夹不可用。"
-
-msgid "Destination folder is unsafe."
-msgstr "目标文件夹不安全。"
+msgid "Sidecar notes backup failed; no files will be removed."
+msgstr ".sdr 笔记备份失败；不会删除任何文件。"
 
 msgid "Sidecar path contains a symlink."
 msgstr "笔记路径包含符号链接。"
 
-msgid "Failed to copy local sidecar notes for: "
-msgstr "复制本地笔记失败: "
+msgid "Size mismatch for: "
+msgstr "文件大小不匹配: "
 
-msgid "Local file candidate is a symlink."
-msgstr "本地候选文件是符号链接。"
-
-msgid "Unmanaged temporary file already exists for: "
-msgstr "已存在未受管的临时文件: "
-
-msgid "Local copy failed for: "
-msgstr "本地复制失败: "
-
-msgid "Local copy verification failed for: "
-msgstr "本地复制校验失败: "
-
-msgid "Local file changed during sync."
-msgstr "同步期间本地文件发生了变化。"
-
-msgid "Unable to finalize local copy."
-msgstr "无法完成本地复制。"
-
-msgid "Unable to record verified file; retry to resume."
-msgstr "无法记录已校验文件；请重试以继续。"
-
-msgid "Obsolete file changed during sync; preserved."
-msgstr "同步期间过时文件发生变化；已保留。"
-
-msgid "Unable to remove obsolete file; sync paused."
-msgstr "无法删除过时文件；同步已暂停。"
-
-msgid "Obsolete file removed but ownership journal update failed; retry."
-msgstr "已删除过时文件但记录更新失败；请重试。"
-
-msgid "Sync library now"
-msgstr "立即同步书库"
-
-#, lua-format
-msgid "Syncing: %d / %d books. Tap here to cancel safely; you can resume later."
-msgstr "正在同步: %d / %d 本书。点击此处安全取消；稍后可断点续传。"
-
-#, lua-format
-msgid "To transfer several GiB, connect power or wait for at least 70% battery."
-msgstr "传输数 GiB 内容请连接电源或等待电量达到 70% 以上。"
-
-msgid "Tailscale plugin is not installed in KOReader."
-msgstr "KOReader 中未安装 Tailscale 插件。"
-
-msgid "Connecting Tailscale to reach your library…"
-msgstr "正在连接 Tailscale 以访问书库…"
-
-msgid "Tailscale did not connect. Check Tailscale login on this device."
-msgstr "Tailscale 未连接。请检查此设备上的 Tailscale 登录状态。"
-
-msgid "Checking connection and library…"
-msgstr "正在检查连接和书库…"
-
-msgid "Library exceeds the configured size limit. No files were modified."
-msgstr "书库超过配置的大小限制。未修改任何文件。"
-
-#, lua-format
-msgid "Syncing %d books. Tap here to cancel safely; you can resume later."
-msgstr "正在同步 %d 本书。点击此处安全取消；稍后可断点续传。"
+msgid "Subprocess failed; retry to resume."
+msgstr "子进程失败；请重试以继续。"
 
 msgid "Sync cancelled. Verified files are preserved; you can resume later."
 msgstr "同步已取消。已校验的文件已保留；可稍后继续。"
@@ -218,95 +328,82 @@ msgstr "同步已取消。已校验的文件已保留；可稍后继续。"
 msgid "Sync complete: %s books."
 msgstr "同步完成: %s 本书。"
 
-msgid "Subprocess failed; retry to resume."
-msgstr "子进程失败；请重试以继续。"
+msgid "Sync library now"
+msgstr "立即同步书库"
 
-msgid "Error starting sync. Retry to resume."
-msgstr "启动同步出错。请重试以继续。"
+#, lua-format
+msgid "Syncing: %d / %d books. Tap here to cancel safely; you can resume later."
+msgstr "正在同步: %d / %d 本书。点击此处安全取消；稍后可断点续传。"
 
-msgid "Unable to connect Wi-Fi."
-msgstr "无法连接 Wi-Fi。"
+msgid "Tailscale did not connect. Check Tailscale login on this device."
+msgstr "Tailscale 未连接。请检查此设备上的 Tailscale 登录状态。"
 
-msgid "Cancel"
-msgstr "取消"
+#, lua-format
+msgid "Tailscale mode: %s"
+msgstr "Tailscale 模式: %s"
 
-msgid "Save"
-msgstr "保存"
+msgid "Tailscale plugin is not installed in KOReader."
+msgstr "KOReader 中未安装 Tailscale 插件。"
 
-msgid "Setting saved."
-msgstr "设置已保存。"
+msgid "Test server connection"
+msgstr "测试服务器连接"
 
 msgid "Testing connection to book server…"
 msgstr "正在测试与书库服务器的连接…"
 
-#, lua-format
-msgid "Connected! Server has %d books (%.2f GiB). Local free space: %.2f GiB."
-msgstr "已连接！服务器共有 %d 本书 (%.2f GiB)。本地可用空间: %.2f GiB。"
+msgid "To transfer several GiB, connect power or wait for at least 70% battery."
+msgstr "传输数 GiB 内容请连接电源或等待电量达到 70% 以上。"
+
+msgid "Unable to check available storage space."
+msgstr "无法检查可用存储空间。"
+
+msgid "Unable to connect Wi-Fi."
+msgstr "无法连接 Wi-Fi。"
+
+msgid "Unable to create library subfolder."
+msgstr "无法创建书库子文件夹。"
+
+msgid "Unable to finalize downloaded file."
+msgstr "无法完成已下载文件的保存。"
+
+msgid "Unable to finalize downloaded file: "
+msgstr "无法完成文件保存: "
+
+msgid "Unable to finalize local copy."
+msgstr "无法完成本地复制。"
+
+msgid "Unable to prepare secure connection config."
+msgstr "无法准备安全连接配置。"
+
+msgid "Unable to prepare sidecar backup."
+msgstr "无法准备笔记备份。"
+
+msgid "Unable to read server manifest."
+msgstr "无法读取服务器清单。"
+
+msgid "Unable to record verified file; retry to resume."
+msgstr "无法记录已校验文件；请重试以继续。"
+
+msgid "Unable to remove obsolete file; sync paused."
+msgstr "无法删除过时文件；同步已暂停。"
+
+msgid "Unmanaged temporary file already exists for: "
+msgstr "已存在未受管的临时文件: "
+
+msgid "Unsafe library path: "
+msgstr "不安全的书库路径: "
+
+msgid "Unsafe library path; no file overwritten."
+msgstr "书库路径不安全；未覆盖任何文件。"
+
+msgid "Unsafe obsolete path; no files removed."
+msgstr "过时文件路径不安全；未删除任何文件。"
+
+msgid "configured"
+msgstr "已配置"
 
 msgid "not set"
 msgstr "未设置"
 
 msgid "unknown"
 msgstr "未知"
-
-msgid "No sync has been run yet."
-msgstr "尚未执行过同步。"
-
-#, lua-format
-msgid "Server: %s\nDestination: %s\nTailscale: %s\nFree space: %s\nLast sync: %s"
-msgstr "服务器: %s\n目标目录: %s\nTailscale: %s\n可用空间: %s\n上次同步: %s"
-
-msgid "Library Sync"
-msgstr "Library Sync"
-
-msgid "Test server connection"
-msgstr "测试服务器连接"
-
-msgid "Library info & status"
-msgstr "书库信息与状态"
-
-msgid "Settings"
-msgstr "设置"
-
-#, lua-format
-msgid "Server URL: %s"
-msgstr "服务器 URL: %s"
-
-msgid "Server URL"
-msgstr "服务器 URL"
-
-#, lua-format
-msgid "Access token: %s"
-msgstr "访问令牌: %s"
-
-msgid "configured"
-msgstr "已配置"
-
-msgid "Access token"
-msgstr "访问令牌"
-
-#, lua-format
-msgid "Destination: %s"
-msgstr "目标目录: %s"
-
-msgid "Destination folder"
-msgstr "目标文件夹"
-
-#, lua-format
-msgid "Tailscale mode: %s"
-msgstr "Tailscale 模式: %s"
-
-msgid "Auto (Tailscale URLs only)"
-msgstr "自动 (仅 Tailscale URL)"
-
-msgid "Always"
-msgstr "始终"
-
-msgid "Never"
-msgstr "从不"
-
-msgid "Backup .sdr notes before replacing or removing"
-msgstr "替换或删除前备份 .sdr 笔记"
-
-msgid "Mirror a curated folder from your book server onto KOReader with SHA-256 verification and sidecar backup."
-msgstr "将书库服务器中选定的文件夹同步到 KOReader，支持 SHA-256 校验与笔记备份。"

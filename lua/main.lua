@@ -157,6 +157,7 @@ function LibrarySync:updateProgress(progress)
     local total = tonumber(raw:match("files_total=(%d+)")) or self.engine.total_files or 0
     local bytes_done = tonumber(raw:match("bytes_completed=(%d+)")) or 0
     local bytes_total = tonumber(raw:match("bytes_total=(%d+)")) or self.engine.total_bytes or 0
+    local speed_bps = tonumber(raw:match("speed_bps=(%d+)")) or 0
     local current_path = raw:match("current_path=([^\n]+)") or ""
     local current_name = current_path:match("([^/]+)$") or ""
     if #current_name > 48 then
@@ -174,6 +175,9 @@ function LibrarySync:updateProgress(progress)
     end
     if bytes_total > 0 then
         details[#details + 1] = string.format("%.2f / %.2f GiB", bytes_done / GiB, bytes_total / GiB)
+    end
+    if speed_bps > 0 then
+        details[#details + 1] = string.format("%.2f MB/s", speed_bps / (1024 * 1024))
     end
     if current_name ~= "" then
         details[#details + 1] = current_name
@@ -418,7 +422,12 @@ function LibrarySync:promptTextSetting(title, key, current, hint)
                         else
                             self.settings[key] = value
                         end
+                        if key == "server_url" then
+                            self.settings.base_urls = nil
+                            self.settings.library_id = nil
+                        end
                         self:saveSettings()
+                        self.engine = self:buildEngine(self.settings)
                         UIManager:close(dialog)
                         self:showMessage(_("Setting saved."), 3)
                     end,
@@ -523,11 +532,80 @@ function LibrarySync:testConnection()
     end
 end
 
+function LibrarySync:promptQuickSetup()
+    local dialog
+    dialog = InputDialog:new{
+        title = _("Quick setup (paste code or JSON)"),
+        input = "",
+        input_hint = "lsync://... | http://192.168.1.10:8093|TOKEN | {...}",
+        buttons = {
+            {
+                {
+                    text = _("Cancel"),
+                    id = "close",
+                    callback = function()
+                        UIManager:close(dialog)
+                    end,
+                },
+                {
+                    text = _("Apply"),
+                    is_enter_default = true,
+                    callback = function()
+                        local parsed, err = Config.parseQuickSetup(dialog:getInputText(), Json)
+                        if not parsed then
+                            self:showMessage(err, 8)
+                            return
+                        end
+                        self.settings.server_url = parsed.server_url
+                        self.settings.base_urls = nil
+                        self.settings.token = parsed.token
+                        self.settings.library_id = nil
+                        if parsed.destination then
+                            self.settings.destination = parsed.destination
+                        end
+                        if parsed.parallel_downloads then
+                            self.settings.parallel_downloads = parsed.parallel_downloads
+                        end
+                        self:saveSettings()
+                        self.engine = self:buildEngine(self.settings)
+                        UIManager:close(dialog)
+                        self:showMessage(_("Quick setup applied. Tap Test server connection next."), 6)
+                    end,
+                },
+            },
+        },
+    }
+    UIManager:show(dialog)
+    dialog:onShowKeyboard()
+end
+
+function LibrarySync:showSetupGuide()
+    local guide = _(
+        "1. Expose a folder on your PC or NAS:\n"
+        .. "   python3 server/library_server.py start ~/Books\n\n"
+        .. "2. Copy the printed lsync://... code (or URL + token).\n"
+        .. "   Use your LAN IP at home, or your 100.x.y.z Tailscale IP anywhere "
+        .. "(Tailscale mode Auto turns Tailscale on only when needed).\n\n"
+        .. "3. In KOReader open Quick setup and paste the code, or place client.json in:\n"
+        .. "   koreader/settings/librarysync/client.json\n\n"
+        .. "4. Tap Test server connection, then Sync library now. "
+        .. "Only the chosen folder is mirrored; personal files and .sdr notes stay safe."
+    )
+    self:closeMessage()
+    self.message_widget = InfoMessage:new{
+        text = guide,
+        width = math.floor(Device.screen:getWidth() * 0.85),
+        height = math.floor(Device.screen:getHeight() * 0.72),
+    }
+    UIManager:show(self.message_widget)
+end
+
 function LibrarySync:showLastStatus()
     local default_dest = Config.defaultDestination(Device.home_dir, DataStorage:getDataDir())
     local dest = self.settings.destination or default_dest
     local url = self.settings.server_url or _("not set")
     local mode = self.settings.use_tailscale or "auto"
+    local parallel = tonumber(self.settings.parallel_downloads) or 2
     local free = self.engine and self.engine:diskAvailable()
     local free_str = free and string.format("%.2f GiB", free / GiB) or _("unknown")
     local raw = Util.readFile(self.engine.status_path, 4096)
@@ -540,13 +618,56 @@ function LibrarySync:showLastStatus()
         state_str = string.format("%s (%s/%s) · %s", st, done, total, upd)
     end
     self:showMessage(string.format(
-        _("Server: %s\nDestination: %s\nTailscale: %s\nFree space: %s\nLast sync: %s"),
-        url, dest, mode, free_str, state_str
-    ), 12)
+        _("Server: %s\nDestination: %s\nParallel downloads: %d\nTailscale: %s\nConfig file: %s\nFree space: %s\nLast sync: %s"),
+        url, dest, parallel, mode, self.state_dir .. "/client.json", free_str, state_str
+    ), 14)
 end
 
 function LibrarySync:addToMainMenu(menu_items)
     local default_dest = Config.defaultDestination(Device.home_dir, DataStorage:getDataDir())
+    local parallel_items = {}
+    for idx, count in ipairs({ 1, 2, 3, 4 }) do
+        local label = count == 1 and _("1 (Safe / low RAM)")
+            or (count == 2 and _("2 (Balanced, default)")
+            or (count == 3 and _("3 (Fast)") or _("4 (Maximum)")))
+        parallel_items[idx] = {
+            text = label,
+            checked_func = function()
+                return (tonumber(self.settings.parallel_downloads) or 2) == count
+            end,
+            callback = function()
+                self.settings.parallel_downloads = count
+                self:saveSettings()
+            end,
+        }
+    end
+    local max_gb_items = {}
+    for idx, gb in ipairs({ 10, 20, 40, 80, 160 }) do
+        max_gb_items[idx] = {
+            text = string.format("%d GiB", gb),
+            checked_func = function()
+                return (self.settings.max_bytes or Config.DEFAULT_MAX_BYTES) == gb * GiB
+            end,
+            callback = function()
+                self.settings.max_bytes = gb * GiB
+                self:saveSettings()
+            end,
+        }
+    end
+    local reserve_gb_items = {}
+    for idx, gb in ipairs({ 1, 2, 4, 8 }) do
+        reserve_gb_items[idx] = {
+            text = string.format("%d GiB", gb),
+            checked_func = function()
+                return (self.settings.reserve_bytes or Config.DEFAULT_RESERVE_BYTES) == gb * GiB
+            end,
+            callback = function()
+                self.settings.reserve_bytes = gb * GiB
+                self:saveSettings()
+            end,
+        }
+    end
+
     menu_items.librarysync = {
         text = _("Library Sync"),
         sorting_hint = "tools",
@@ -555,6 +676,12 @@ function LibrarySync:addToMainMenu(menu_items)
                 text = _("Sync library now"),
                 callback = function()
                     self:doSync()
+                end,
+            },
+            {
+                text = _("Quick setup (paste code or JSON)"),
+                callback = function()
+                    self:promptQuickSetup()
                 end,
             },
             {
@@ -567,6 +694,12 @@ function LibrarySync:addToMainMenu(menu_items)
                 text = _("Library info & status"),
                 callback = function()
                     self:showLastStatus()
+                end,
+            },
+            {
+                text = _("Setup guide"),
+                callback = function()
+                    self:showSetupGuide()
                 end,
             },
             {
@@ -609,6 +742,13 @@ function LibrarySync:addToMainMenu(menu_items)
                     },
                     {
                         text_func = function()
+                            local n = tonumber(self.settings.parallel_downloads) or 2
+                            return string.format(_("Parallel downloads: %d"), n)
+                        end,
+                        sub_item_table = parallel_items,
+                    },
+                    {
+                        text_func = function()
                             local mode = self.settings.use_tailscale or "auto"
                             return string.format(_("Tailscale mode: %s"), mode)
                         end,
@@ -644,6 +784,20 @@ function LibrarySync:addToMainMenu(menu_items)
                                 end,
                             },
                         },
+                    },
+                    {
+                        text_func = function()
+                            local gb = math.floor((self.settings.max_bytes or Config.DEFAULT_MAX_BYTES) / GiB)
+                            return string.format(_("Max library size: %d GiB"), gb)
+                        end,
+                        sub_item_table = max_gb_items,
+                    },
+                    {
+                        text_func = function()
+                            local gb = math.floor((self.settings.reserve_bytes or Config.DEFAULT_RESERVE_BYTES) / GiB)
+                            return string.format(_("Minimum free space: %d GiB"), gb)
+                        end,
+                        sub_item_table = reserve_gb_items,
                     },
                     {
                         text = _("Backup .sdr notes before replacing or removing"),

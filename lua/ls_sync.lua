@@ -18,8 +18,11 @@ function SyncEngine:new(opts)
         completed_bytes = 0,
         total_files = 0,
         total_bytes = 0,
+        session_bytes = 0,
+        sync_started_at = 0,
         hash_cache = nil,
         base_url = nil,
+        _state_dir_ready = false,
     }
     obj.manifest_path = obj.state_dir .. "/manifest.json"
     obj.cache_path = obj.state_dir .. "/checksum-cache.tsv"
@@ -31,8 +34,14 @@ function SyncEngine:new(opts)
 end
 
 function SyncEngine:ensureStateDir()
+    if self._state_dir_ready then
+        return true
+    end
     local ok = Util.runCommand("mkdir -p " .. Util.shellQuote(self.state_dir)
         .. " && chmod 700 " .. Util.shellQuote(self.state_dir))
+    if ok then
+        self._state_dir_ready = true
+    end
     return ok
 end
 
@@ -42,6 +51,31 @@ end
 
 local function hashSignature(attr)
     return tostring(attr.size or 0) .. ":" .. tostring(attr.modification or 0)
+end
+
+local function ownershipMatches(prev, entry)
+    return prev ~= nil
+        and prev.size == entry.size
+        and prev.mtime == entry.mtime
+        and type(prev.sha256) == "string"
+        and prev.sha256:lower() == entry.sha256:lower()
+end
+
+local function killProcessIfMatching(pid)
+    if not pid or pid == "" then
+        return
+    end
+    local ok, exe = Util.runCommand("readlink -f /proc/" .. pid .. "/exe 2>/dev/null")
+    local ok_comm, comm = Util.runCommand("cat /proc/" .. pid .. "/comm 2>/dev/null")
+    local exe_match = ok and exe and (
+        exe:match("/curl%s*$") or exe:match("/sha256sum%s*$") or exe:match("/busybox%s*$")
+    )
+    local comm_match = ok_comm and comm and (
+        comm:match("^curl%s*$") or comm:match("^sha256sum%s*$") or comm:match("^sh%s*$")
+    )
+    if exe_match or comm_match then
+        os.execute("kill -TERM " .. pid .. " 2>/dev/null; sleep 1; kill -KILL " .. pid .. " 2>/dev/null")
+    end
 end
 
 function SyncEngine:writeStatus(state, current_path, message)
@@ -54,12 +88,20 @@ function SyncEngine:writeStatus(state, current_path, message)
     local function clean(value)
         return tostring(value or ""):gsub("[%c]", " ")
     end
+    local speed_bps = 0
+    if state == "downloading" and (self.session_bytes or 0) > 0 and (self.sync_started_at or 0) > 0 then
+        local elapsed = math.max(1, os.time() - self.sync_started_at)
+        speed_bps = math.floor(self.session_bytes / elapsed)
+    end
     file:write("state=" .. clean(state) .. "\n")
     file:write("updated=" .. os.date("!%Y-%m-%dT%H:%M:%SZ") .. "\n")
     file:write("files_completed=" .. tostring(self.completed_files or 0) .. "\n")
     file:write("files_total=" .. tostring(self.total_files or 0) .. "\n")
     file:write("bytes_completed=" .. tostring(self.completed_bytes or 0) .. "\n")
     file:write("bytes_total=" .. tostring(self.total_bytes or 0) .. "\n")
+    if speed_bps > 0 then
+        file:write("speed_bps=" .. tostring(speed_bps) .. "\n")
+    end
     if current_path then
         file:write("current_path=" .. clean(current_path) .. "\n")
     end
@@ -68,9 +110,7 @@ function SyncEngine:writeStatus(state, current_path, message)
     end
     file:flush()
     file:close()
-    if os.rename(tmp, self.status_path) then
-        os.execute("chmod 600 " .. Util.shellQuote(self.status_path) .. " 2>/dev/null")
-    else
+    if not os.rename(tmp, self.status_path) then
         os.remove(tmp)
     end
     if self.on_status then
@@ -91,16 +131,30 @@ function SyncEngine:runCurl(command)
 end
 
 function SyncEngine:cancelActiveCurl()
-    local pid = (Util.readFile(self.active_curl_path, 64) or ""):match("^%s*(%d+)%s*$")
-    if not pid then
-        return
+    local pids = {}
+    local raw = Util.readFile(self.active_curl_path, 4096) or ""
+    for pid in raw:gmatch("(%d+)") do
+        pids[pid] = true
     end
-    local ok, exe = Util.runCommand("readlink -f /proc/" .. pid .. "/exe 2>/dev/null")
-    local ok_comm, comm = Util.runCommand("cat /proc/" .. pid .. "/comm 2>/dev/null")
-    local exe_match = ok and exe and (exe:match("/curl%s*$") or exe:match("/sha256sum%s*$") or exe:match("/busybox%s*$"))
-    local comm_match = ok_comm and comm and (comm:match("^curl%s*$") or comm:match("^sha256sum%s*$"))
-    if exe_match or comm_match then
-        os.execute("kill -TERM " .. pid .. " 2>/dev/null; sleep 1; kill -KILL " .. pid .. " 2>/dev/null")
+    if self.lfs and self.lfs.dir then
+        local ok_dir, iter, dir_obj = pcall(self.lfs.dir, self.state_dir)
+        if ok_dir and iter then
+            for fname in iter, dir_obj do
+                if fname:match("^slot%-%d+%.pid$") then
+                    local slot_path = self.state_dir .. "/" .. fname
+                    local spid = (Util.readFile(slot_path, 64) or ""):match("(%d+)")
+                    if spid then
+                        pids[spid] = true
+                    end
+                    os.remove(slot_path)
+                elseif fname:match("^slot%-%d+%.rc") then
+                    os.remove(self.state_dir .. "/" .. fname)
+                end
+            end
+        end
+    end
+    for pid in pairs(pids) do
+        killProcessIfMatching(pid)
     end
     os.remove(self.active_curl_path)
 end
@@ -608,89 +662,146 @@ function SyncEngine:sync(config, manifest, incoming, battery_check_fn)
         return false, _("Destination folder is unsafe.")
     end
 
+    self.session_bytes = 0
+    self.sync_started_at = os.time()
     local local_index = self:buildLocalFileIndex(manifest)
     self:writeStatus("downloading")
 
+    local pending_downloads = {}
+    local ownership_dirty = false
     for idx, entry in ipairs(manifest.files) do
         local path = self.destination .. "/" .. entry.path
-        self:writeStatus("downloading", entry.path)
         local size = self:existingSize(path)
+        local handled = false
         if size then
-            local digest = self:fileHash(path)
+            local digest = self:fileHash(path, false, true)
             local same_new = size == entry.size and digest and digest:lower() == entry.sha256:lower()
             if same_new then
                 local sidecar = self:findLocalIdentical(entry, local_index)
                 if sidecar and self:sidecarExists(sidecar) and not self:sidecarExists(path) then
                     local sidecar_link = self.lfs.symlinkattributes and self.lfs.symlinkattributes(path .. ".sdr")
                     if sidecar_link and sidecar_link.mode == "link" then
+                        self:flushHashCache()
                         return false, _("Sidecar path contains a symlink.")
                     end
-                    if not Util.runCommand("cp -rp " .. Util.shellQuote(sidecar .. ".sdr") .. " " .. Util.shellQuote(path .. ".sdr")) then
+                    local cp_cmd = "cp -rp " .. Util.shellQuote(sidecar .. ".sdr") .. " " .. Util.shellQuote(path .. ".sdr")
+                    if not Util.runCommand(cp_cmd) then
+                        self:flushHashCache()
                         return false, _("Failed to copy local sidecar notes for: ") .. entry.path
                     end
                 end
-                self:rememberHash(path, digest)
-            else
-                local ok, err = self:downloadFile(config, entry, expected_by_path[entry.path])
-                if not ok then
-                    return false, err
+                self.completed_files = self.completed_files + 1
+                self.completed_bytes = self.completed_bytes + entry.size
+                if not ownershipMatches(owned_by_path[entry.path], entry) then
+                    owned_by_path[entry.path] = entry
+                    ownership_dirty = true
                 end
+                handled = true
             end
         else
             local source = self:findLocalIdentical(entry, local_index)
             local partial_size = self:existingSize(path .. ".partial")
             if source and not partial_size then
+                self:writeStatus("downloading", entry.path)
                 local source_attr = self.lfs.symlinkattributes and self.lfs.symlinkattributes(source)
                 if source_attr and source_attr.mode == "link" then
+                    self:flushHashCache()
                     return false, _("Local file candidate is a symlink.")
                 end
                 if not Util.runCommand("mkdir -p " .. Util.shellQuote(path:match("^(.*)/[^/]+$"))) then
+                    self:flushHashCache()
                     return false, _("Unable to create library subfolder.")
                 end
                 local staged = path .. ".partial"
                 if not self:safeBookPath(entry.path .. ".partial", false) or self:existingSize(staged) then
+                    self:flushHashCache()
                     return false, _("Unmanaged temporary file already exists for: ") .. entry.path
                 end
                 if not Util.runCommand("cp -p " .. Util.shellQuote(source) .. " " .. Util.shellQuote(staged)) then
+                    self:flushHashCache()
                     return false, _("Local copy failed for: ") .. entry.path
                 end
                 local digest = self:fileHash(staged, true)
                 if not digest or digest:lower() ~= entry.sha256:lower() then
                     os.remove(staged)
+                    self:flushHashCache()
                     return false, _("Local copy verification failed for: ") .. entry.path
                 end
                 if not self:expectedTargetMatches(path, expected_by_path[entry.path]) then
                     os.remove(staged)
+                    self:flushHashCache()
                     return false, _("Local file changed during sync.")
                 end
                 if not os.rename(staged, path) then
+                    self:flushHashCache()
                     return false, _("Unable to finalize local copy.")
                 end
                 self:rememberHash(path, digest)
                 if self:sidecarExists(source) and not self:sidecarExists(path) then
                     local sidecar_link = self.lfs.symlinkattributes and self.lfs.symlinkattributes(path .. ".sdr")
                     if sidecar_link and sidecar_link.mode == "link" then
+                        self:flushHashCache()
                         return false, _("Sidecar path contains a symlink.")
                     end
-                    if not Util.runCommand("cp -rp " .. Util.shellQuote(source .. ".sdr") .. " " .. Util.shellQuote(path .. ".sdr")) then
+                    local cp_cmd = "cp -rp " .. Util.shellQuote(source .. ".sdr") .. " " .. Util.shellQuote(path .. ".sdr")
+                    if not Util.runCommand(cp_cmd) then
+                        self:flushHashCache()
                         return false, _("Failed to copy local sidecar notes for: ") .. entry.path
                     end
                 end
-            else
-                local ok, err = self:downloadFile(config, entry, expected_by_path[entry.path])
-                if not ok then
-                    return false, err
-                end
+                self.completed_files = self.completed_files + 1
+                self.completed_bytes = self.completed_bytes + entry.size
+                owned_by_path[entry.path] = entry
+                ownership_dirty = true
+                handled = true
             end
         end
 
-        self.completed_files = self.completed_files + 1
-        self.completed_bytes = self.completed_bytes + entry.size
-        owned_by_path[entry.path] = entry
+        if not handled then
+            pending_downloads[#pending_downloads + 1] = {
+                entry = entry,
+                path = path,
+                expected = expected_by_path[entry.path],
+                attempt = 1,
+                ready_at = 0,
+            }
+        end
+    end
+    self:flushHashCache()
+    self:writeStatus("downloading")
+
+    if ownership_dirty and #pending_downloads == 0 and #to_remove == 0 then
         if not Manifest.saveOwnership(self.manifest_path, owned_by_path, manifest.library_id, manifest.snapshot_id) then
             return false, _("Unable to record verified file; retry to resume.")
         end
-        self:writeStatus("downloading")
+        ownership_dirty = false
+    end
+
+    local concurrency = math.max(1, math.min(4, math.floor(tonumber(config.parallel_downloads) or 2)))
+    if concurrency == 1 or #pending_downloads <= 1 then
+        for idx, item in ipairs(pending_downloads) do
+            self:writeStatus("downloading", item.entry.path)
+            local initial_partial = self:existingSize(item.path .. ".partial") or 0
+            local ok, err = self:downloadFile(config, item.entry, item.expected)
+            if not ok then
+                return false, err
+            end
+            self.completed_files = self.completed_files + 1
+            self.completed_bytes = self.completed_bytes + item.entry.size
+            self.session_bytes = self.session_bytes + math.max(0, item.entry.size - initial_partial)
+            owned_by_path[item.entry.path] = item.entry
+            if not Manifest.saveOwnership(self.manifest_path, owned_by_path, manifest.library_id, manifest.snapshot_id) then
+                return false, _("Unable to record verified file; retry to resume.")
+            end
+            ownership_dirty = false
+            self:writeStatus("downloading", item.entry.path)
+        end
+    else
+        local ok_pool, pool_err = self:downloadPool(config, pending_downloads, concurrency, owned_by_path, manifest)
+        if not ok_pool then
+            return false, pool_err
+        end
+        ownership_dirty = false
     end
 
     for idx, candidate in ipairs(to_remove) do
@@ -704,10 +815,227 @@ function SyncEngine:sync(config, manifest, incoming, battery_check_fn)
         if not Manifest.saveOwnership(self.manifest_path, owned_by_path, manifest.library_id, manifest.snapshot_id) then
             return false, _("Obsolete file removed but ownership journal update failed; retry.")
         end
+        ownership_dirty = false
+    end
+
+    if ownership_dirty then
+        if not Manifest.saveOwnership(self.manifest_path, owned_by_path, manifest.library_id, manifest.snapshot_id) then
+            return false, _("Unable to record verified file; retry to resume.")
+        end
     end
 
     os.remove(incoming)
     return true, #manifest.files
+end
+
+function SyncEngine:writeActiveSlotPids(slots)
+    local rows = {}
+    for idx, slot in ipairs(slots) do
+        local cpid = (Util.readFile(slot.curl_pid_path, 64) or ""):match("(%d+)")
+        if cpid then
+            rows[#rows + 1] = cpid
+        elseif slot.sh_pid then
+            rows[#rows + 1] = slot.sh_pid
+        end
+    end
+    if #rows > 0 then
+        Util.writeFile(self.active_curl_path, table.concat(rows, "\n") .. "\n")
+    else
+        os.remove(self.active_curl_path)
+    end
+end
+
+function SyncEngine:killSlots(slots)
+    for idx, slot in ipairs(slots) do
+        local cpid = (Util.readFile(slot.curl_pid_path, 64) or ""):match("(%d+)")
+        if cpid then
+            killProcessIfMatching(cpid)
+        end
+        if slot.sh_pid then
+            killProcessIfMatching(slot.sh_pid)
+        end
+        os.remove(slot.curl_pid_path)
+        os.remove(slot.rc_path)
+        os.remove(slot.rc_tmp)
+    end
+    os.remove(self.active_curl_path)
+end
+
+function SyncEngine:downloadPool(config, queue, concurrency, owned_by_path, manifest)
+    local backoffs = { 2, 5 }
+    local slots = {}
+    local slot_seq = 0
+    local last_status_at = 0
+
+    local function completeItem(item, digest, transferred_bytes)
+        if not self:expectedTargetMatches(item.path, item.expected) then
+            return false, _("Local file changed during transfer: ") .. item.entry.path
+        end
+        local partial = item.path .. ".partial"
+        if not os.rename(partial, item.path) then
+            return false, _("Unable to finalize downloaded file: ") .. item.entry.path
+        end
+        self:rememberHash(item.path, digest)
+        self.completed_files = self.completed_files + 1
+        self.completed_bytes = self.completed_bytes + item.entry.size
+        self.session_bytes = self.session_bytes + math.max(0, transferred_bytes)
+        owned_by_path[item.entry.path] = item.entry
+        if not Manifest.saveOwnership(self.manifest_path, owned_by_path, manifest.library_id, manifest.snapshot_id) then
+            return false, _("Unable to record verified file; retry to resume.")
+        end
+        self:writeStatus("downloading", item.entry.path)
+        last_status_at = os.time()
+        return true
+    end
+
+    local function popReadyIndex(now)
+        for idx, item in ipairs(queue) do
+            if (item.ready_at or 0) <= now then
+                return table.remove(queue, idx)
+            end
+        end
+        return nil
+    end
+
+    while #queue > 0 or #slots > 0 do
+        local now = os.time()
+        while #slots < concurrency and #queue > 0 do
+            local item = popReadyIndex(now)
+            if not item then
+                break
+            end
+            local entry = item.entry
+            local path = item.path
+            local partial = path .. ".partial"
+            if not self:safeBookPath(entry.path, false) or not self:safeBookPath(entry.path .. ".partial", false) then
+                self:killSlots(slots)
+                return false, _("Unsafe library path; no file overwritten.")
+            end
+            local parent = path:match("^(.*)/[^/]+$")
+            if not Util.runCommand("mkdir -p " .. Util.shellQuote(parent)) then
+                self:killSlots(slots)
+                return false, _("Unable to create library subfolder.")
+            end
+            local size = self:existingSize(partial)
+            if size and size > entry.size then
+                os.remove(partial)
+                size = nil
+            end
+            local finalized = false
+            if size == entry.size then
+                local digest = self:fileHash(partial)
+                if digest and digest:lower() == entry.sha256:lower() then
+                    local ok_fin, err_fin = completeItem(item, digest, 0)
+                    if not ok_fin then
+                        self:killSlots(slots)
+                        return false, err_fin
+                    end
+                    finalized = true
+                else
+                    os.remove(partial)
+                    size = nil
+                end
+            end
+
+            if not finalized then
+                slot_seq = slot_seq + 1
+                local rc_path = self.state_dir .. "/slot-" .. tostring(slot_seq) .. ".rc"
+                local rc_tmp = rc_path .. ".tmp"
+                local curl_pid_path = self.state_dir .. "/slot-" .. tostring(slot_seq) .. ".pid"
+                os.remove(rc_path)
+                os.remove(rc_tmp)
+                os.remove(curl_pid_path)
+                local resume_flag = (size and size > 0) and " -C -" or ""
+                local curl_cmd = "curl --silent --show-error --fail --connect-timeout 10 --max-time 0"
+                    .. " --speed-limit 4096 --speed-time 45 --retry 3 --retry-delay 2 --config "
+                    .. Util.shellQuote(config.curl_path) .. resume_flag
+                    .. " -o " .. Util.shellQuote(partial)
+                    .. " " .. Util.shellQuote(self.base_url .. "/v1/files/" .. entry.sha256)
+                local wrapper = "( " .. curl_cmd .. " >/dev/null 2>&1 & cpid=$!; echo $cpid > "
+                    .. Util.shellQuote(curl_pid_path)
+                    .. "; wait $cpid; printf '%d\\n' $? > " .. Util.shellQuote(rc_tmp)
+                    .. " && mv -f " .. Util.shellQuote(rc_tmp) .. " " .. Util.shellQuote(rc_path)
+                    .. " ) >/dev/null 2>&1 </dev/null & echo $!"
+                local handle = io.popen(wrapper, "r")
+                local sh_pid = handle and (handle:read("*l") or ""):match("(%d+)") or nil
+                if handle then
+                    handle:close()
+                end
+                slots[#slots + 1] = {
+                    item = item,
+                    partial = partial,
+                    start_size = size or 0,
+                    rc_path = rc_path,
+                    rc_tmp = rc_tmp,
+                    curl_pid_path = curl_pid_path,
+                    sh_pid = sh_pid,
+                }
+                self:writeActiveSlotPids(slots)
+            end
+        end
+
+        if #slots > 0 then
+            Util.sleepMs(250)
+            self:writeActiveSlotPids(slots)
+            local finished_indices = {}
+            for s_idx, slot in ipairs(slots) do
+                local rc_raw = Util.readFile(slot.rc_path, 32)
+                local rc_num = rc_raw and tonumber(rc_raw:match("(%d+)"))
+                if rc_num ~= nil then
+                    finished_indices[#finished_indices + 1] = { idx = s_idx, code = rc_num }
+                end
+            end
+
+            for f_idx = #finished_indices, 1, -1 do
+                local info = finished_indices[f_idx]
+                local slot = table.remove(slots, info.idx)
+                os.remove(slot.rc_path)
+                os.remove(slot.rc_tmp)
+                os.remove(slot.curl_pid_path)
+                local item = slot.item
+                local entry = item.entry
+                local fail_err = nil
+                if info.code ~= 0 then
+                    fail_err = _("Download interrupted for: ") .. entry.path
+                elseif self:existingSize(slot.partial) ~= entry.size then
+                    fail_err = _("Size mismatch for: ") .. entry.path
+                else
+                    local digest = self:fileHash(slot.partial, true)
+                    if not digest or digest:lower() ~= entry.sha256:lower() then
+                        os.remove(slot.partial)
+                        fail_err = _("SHA-256 verification failed for: ") .. entry.path
+                    else
+                        local ok_fin, err_fin = completeItem(item, digest, entry.size - slot.start_size)
+                        if not ok_fin then
+                            self:killSlots(slots)
+                            return false, err_fin
+                        end
+                    end
+                end
+                if fail_err then
+                    if item.attempt < 3 then
+                        item.attempt = item.attempt + 1
+                        item.ready_at = os.time() + (backoffs[item.attempt - 1] or 5)
+                        queue[#queue + 1] = item
+                    else
+                        self:killSlots(slots)
+                        return false, fail_err
+                    end
+                end
+            end
+            self:writeActiveSlotPids(slots)
+            local cur_t = os.time()
+            if #slots > 0 and cur_t - last_status_at >= 2 then
+                self:writeStatus("downloading", slots[1].item.entry.path)
+                last_status_at = cur_t
+            end
+        elseif #queue > 0 then
+            Util.sleepMs(250)
+        end
+    end
+
+    os.remove(self.active_curl_path)
+    return true
 end
 
 return SyncEngine

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import hmac
 import json
@@ -10,6 +11,8 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import secrets
+import socket
+import subprocess
 import tarfile
 import tempfile
 import threading
@@ -176,8 +179,45 @@ class Library:
             temp.unlink(missing_ok=True)
 
 
+class FastHTTPServer(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
+def detect_lan_ip() -> str:
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.connect(("8.8.8.8", 80))
+            ip = sock.getsockname()[0]
+            if ip and not ip.startswith("127."):
+                return ip
+    except OSError:
+        pass
+    return "127.0.0.1"
+
+
+def detect_tailscale_ip() -> str | None:
+    try:
+        proc = subprocess.run(["tailscale", "ip", "-4"], capture_output=True, text=True, timeout=2)
+        if proc.returncode == 0:
+            for line in proc.stdout.splitlines():
+                candidate = line.strip()
+                if re.fullmatch(r"100\.\d+\.\d+\.\d+", candidate):
+                    return candidate
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return None
+
+
+def build_pairing_code(urls: list[str], token: str) -> str:
+    payload = json.dumps({"u": urls, "t": token}, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    encoded = base64.urlsafe_b64encode(payload).decode("ascii").rstrip("=")
+    return "lsync://" + encoded
+
+
 def handler(library: Library):
     class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
         server_version = "LibrarySyncServer/1"
 
         def log_message(self, format, *args):  # noqa: A002
@@ -347,17 +387,105 @@ def select_entries(config: dict, names: list[str] | None) -> None:
     print(f"Selected {len(current)} entries; originals remain in {canonical}")
 
 
+def prepare_quick_start(
+    config_path: Path,
+    folder: Path,
+    bind: list[str],
+    port: int,
+    max_gb: int,
+    reserve_gb: int,
+) -> tuple[dict, list[str], str]:
+    resolved = folder.expanduser().resolve()
+    if not resolved.is_dir():
+        raise SystemExit(f"Folder not found or not a directory: {resolved}")
+    max_bytes = max(1, min(int(max_gb), 512)) * 1024 ** 3
+    reserve_bytes = max(1, min(int(reserve_gb), 64)) * 1024 ** 3
+    if config_path.exists():
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+    else:
+        config = {
+            "version": 1,
+            "library_id": str(uuid.uuid4()),
+            "token": secrets.token_hex(32),
+            "sidecar_backup_dir": str(config_path.resolve().parent / "SidecarBackups"),
+        }
+    config["library_dir"] = str(resolved)
+    config["selection_dir"] = str(resolved)
+    config["bind"] = list(dict.fromkeys(bind))
+    config["port"] = int(port)
+    config["max_bytes"] = max_bytes
+    config["reserve_bytes"] = reserve_bytes
+    config.setdefault("sidecar_backup_dir", str(config_path.resolve().parent / "SidecarBackups"))
+    atomic_json(config_path, config)
+
+    lan_ip = detect_lan_ip()
+    ts_ip = detect_tailscale_ip()
+    urls: list[str] = []
+    if ts_ip:
+        urls.append(f"http://{ts_ip}:{port}")
+    if lan_ip != "127.0.0.1" and f"http://{lan_ip}:{port}" not in urls:
+        urls.append(f"http://{lan_ip}:{port}")
+    if not urls:
+        urls.append(f"http://127.0.0.1:{port}")
+    return config, urls, build_pairing_code(urls, config["token"])
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["init", "manifest", "serve", "client-config", "select"])
+    parser.add_argument("action", choices=["start", "init", "manifest", "serve", "client-config", "select"])
+    parser.add_argument("folder", nargs="?", type=Path, help="Library folder to expose directly (for 'start')")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--root", type=Path, default=Path.home() / "Books")
     parser.add_argument("--bind", action="append", default=[])
     parser.add_argument("--port", type=int, default=8093)
+    parser.add_argument("--max-gb", type=int, default=40)
+    parser.add_argument("--reserve-gb", type=int, default=4)
+    parser.add_argument("--write-client-json", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--all", action="store_true", help="Select every entry in library_dir")
     parser.add_argument("--title", action="append", default=[], help="Entry name in library_dir to select; repeatable")
     args = parser.parse_args()
+
+    if args.action == "start":
+        target_dir = args.folder if args.folder is not None else args.root
+        bind_list = args.bind if args.bind else ["0.0.0.0"]
+        config, urls, pairing = prepare_quick_start(
+            args.config, target_dir, bind_list, args.port, args.max_gb, args.reserve_gb
+        )
+        if args.write_client_json is not None:
+            atomic_json(
+                args.write_client_json,
+                {
+                    "version": 1,
+                    "library_id": config["library_id"],
+                    "base_urls": urls,
+                    "token": config["token"],
+                    "max_bytes": config["max_bytes"],
+                    "reserve_bytes": config["reserve_bytes"],
+                },
+            )
+        library = Library(config, args.config)
+        library.manifest(force=True)
+        print("=== Library Sync Server Ready ===")
+        print(f"Exposed folder : {config['library_dir']}")
+        print(f"Config file    : {args.config.resolve()}")
+        print(f"Server URL(s)  : {', '.join(urls)}")
+        print(f"Access token   : {config['token']}")
+        print(f"Quick setup    : {pairing}")
+        if args.write_client_json is not None:
+            print(f"client.json    : {args.write_client_json.resolve()}")
+        print("In KOReader    : Tools -> Library Sync -> Quick setup (paste the Quick setup line)")
+        print("Or copy client.json to: koreader/settings/librarysync/client.json")
+        print("Press Ctrl+C to stop.")
+        servers = [FastHTTPServer((address, int(config["port"])), handler(library)) for address in config["bind"]]
+        for server in servers[:-1]:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            servers[-1].serve_forever()
+        finally:
+            for server in servers:
+                server.server_close()
+        return
 
     if args.action == "init":
         bind_list = args.bind if args.bind else ["127.0.0.1"]
@@ -402,7 +530,7 @@ def main() -> None:
         print(json.dumps({"files": len(data["files"]), "bytes": data["total_bytes"], "max_bytes": data["max_bytes"]}))
         return
 
-    servers = [ThreadingHTTPServer((address, int(config["port"])), handler(library)) for address in dict.fromkeys(config["bind"])]
+    servers = [FastHTTPServer((address, int(config["port"])), handler(library)) for address in dict.fromkeys(config["bind"])]
     for server in servers[:-1]:
         threading.Thread(target=server.serve_forever, daemon=True).start()
     try:

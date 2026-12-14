@@ -103,4 +103,54 @@ function M.isTailscaleUrl(url)
     return host:lower():match("%.ts%.net$") ~= nil
 end
 
+local B64_ALPHA = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+local B64_LOOKUP = {}
+for idx = 1, #B64_ALPHA do
+    B64_LOOKUP[B64_ALPHA:byte(idx)] = idx - 1
+end
+
+function M.base64UrlDecode(input)
+    if type(input) ~= "string" or input == "" then
+        return nil
+    end
+    local clean = input:gsub("%-", "+"):gsub("_", "/"):gsub("%s+", "")
+    clean = clean:gsub("=+$", "")
+    local out = {}
+    local acc, bits = 0, 0
+    for idx = 1, #clean do
+        local val = B64_LOOKUP[clean:byte(idx)]
+        if val == nil then
+            return nil
+        end
+        acc = acc * 64 + val
+        bits = bits + 6
+        if bits >= 8 then
+            bits = bits - 8
+            local divisor = 2 ^ bits
+            local byte_val = math.floor(acc / divisor)
+            acc = acc - byte_val * divisor
+            out[#out + 1] = string.char(byte_val % 256)
+        end
+    end
+    return table.concat(out)
+end
+
+local sleep_usleep
+local ok_ffi, ffi = pcall(require, "ffi")
+if ok_ffi and ffi and ffi.C then
+    pcall(ffi.cdef, "int usleep(unsigned int usec);")
+    if pcall(function() return ffi.C.usleep end) then
+        sleep_usleep = ffi.C.usleep
+    end
+end
+
+function M.sleepMs(ms)
+    local msec = math.max(1, math.floor(tonumber(ms) or 250))
+    if sleep_usleep then
+        pcall(sleep_usleep, msec * 1000)
+    else
+        os.execute("sleep " .. tostring(math.max(1, math.ceil(msec / 1000))))
+    end
+end
+
 return M

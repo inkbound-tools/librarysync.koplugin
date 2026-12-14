@@ -7,37 +7,45 @@
 
 [![GitHub Sponsors](https://img.shields.io/badge/Sponsor-%E2%9D%A4-ea4aaa?logo=github&style=flat)](https://github.com/sponsors/pierspad) [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-Donate-yellow?logo=buymeacoffee)](https://buymeacoffee.com/pierspad) [![Ko-fi](https://img.shields.io/badge/Ko--fi-Support-ff5e5b?logo=ko-fi)](https://ko-fi.com/pierspad)
 
-One-tap offline folder sync for [KOReader](https://github.com/koreader/koreader) — mirror a curated folder from your own server without OPDS feeds or Calibre.
+One-tap offline folder sync for [KOReader](https://github.com/koreader/koreader) — mirror any folder from your PC, laptop, or NAS onto your e-reader over Wi-Fi or Tailscale without OPDS or Calibre.
 
-## Features
+## How it works
 
-- Mirrors a server-selected folder (`Selected/`) onto your e-reader, preserving subfolders.
-- Resumable HTTP `Range` downloads + SHA-256 verification + local hash cache.
-- Never deletes personal documents, notebooks, or `.sdr` reading notes (backs up `.sdr` before updating/removing managed books).
-- Zero server duplication (`select` uses symlinks).
-- English UI + 10 translations (`de`, `es`, `fr`, `it`, `ja`, `pl`, `pt`, `pt_BR`, `ru`, `zh_CN`).
+1. You run a tiny Python script (or Docker container) on the PC/NAS that holds your books. It exposes **only the folder you choose** with a secret access token.
+2. On KOReader, the plugin connects to that PC/NAS IP (LAN at home, or Tailscale anywhere), downloads new/updated books with **parallel HTTP streams**, verifies SHA-256 checksums, and keeps personal files and `.sdr` notes safe.
 
-## Requirements
+| Where are you? | Server URL to use | Tailscale plugin needed? |
+| :--- | :--- | :--- |
+| Same home Wi-Fi (LAN) | `http://<PC-LAN-IP>:8093` (e.g. `http://192.168.1.10:8093`) | No |
+| Anywhere over internet | `http://<PC-TAILSCALE-IP>:8093` (`100.x.y.z`) | Optional (`Auto` turns it on only for `100.64.0.0/10` / `*.ts.net`) |
 
-- **KOReader** on Kindle, Kobo, PocketBook, Boox, or Linux, plus Python 3.10+ (or Docker) on your server.
-- **Optional:** Tailscale KOReader plugin — only needed if your server URL uses a Tailscale `100.64.0.0/10` IP or `*.ts.net` host (`Tailscale mode: Auto`). Over local LAN or HTTPS, no extra plugin is required.
+## Quick Start (3 steps)
 
-## Quick Start
-
-1. **Server:**
+1. **Expose your folder on PC/NAS** (requires Python 3.10+, zero pip packages):
    ```sh
-   python3 server/library_server.py init --config ./server.json --root ~/Books --bind 0.0.0.0 --port 8093
-   python3 server/library_server.py select --config ./server.json --all
-   python3 server/library_server.py serve --config ./server.json
+   python3 server/library_server.py start ~/Books
    ```
-   *(Docker & `systemd` examples are in [`server/`](server/).)*
-2. **KOReader:** Download `librarysync.koplugin-<version>.zip` from [Releases](https://github.com/pierspad/librarysync.koplugin/releases/latest), extract into `koreader/plugins/`, and restart KOReader.
-3. **Sync:** Open **Tools → Library Sync → Settings**, set **Server URL** and **Access token** (from `server.json`), run **Test server connection**, then tap **Sync library now**.
+   It prints your **LAN/Tailscale URLs**, **Access token**, and a 1-line **`lsync://...` Quick setup code** (optionally pass `--write-client-json client.json`).
+   *(For symlink curation of subfolders, Docker, and `systemd`, see [`server/`](server/).)*
+
+2. **Install in KOReader:**
+   Download `librarysync.koplugin-<version>.zip` from [Releases](https://github.com/pierspad/librarysync.koplugin/releases/latest), unzip it into `koreader/plugins/`, and restart KOReader.
+
+3. **Pair & Sync on KOReader:**
+   - Open **Tools → Library Sync → Quick setup (paste code or JSON)** and paste the `lsync://...` code (or `URL|TOKEN`, or JSON, or copy `client.json` to `koreader/settings/librarysync/client.json`).
+   - Tap **Test server connection**, then **Sync library now**.
+   - Adjust **Parallel downloads** (`1–4`, default `2`), size limits, or read **Setup guide** anytime in **Tools → Library Sync**.
+
+## Highlights
+
+- **Fast & freeze-free:** Background subprocess UI (instant tap-to-cancel), pipelined parallel downloads with live `MB/s` speed, `HTTP/1.1` keep-alive, and FUSE/vfat-safe `size:mtime` checksum caching.
+- **Safe by default:** Never deletes personal documents or notebooks; backs up `.sdr` notes to the server before replacing or removing tracked books.
+- **10+ Languages:** English + `de`, `es`, `fr`, `it`, `ja`, `pl`, `pt`, `pt_BR`, `ru`, `zh_CN`.
 
 ## Development
 
 ```sh
-make ci   # luacheck, LuaJIT unit tests, Python server tests, E2E sync test, i18n check, ZIP build
+make ci   # luacheck, LuaJIT unit tests, Python server tests, E2E parallel sync test, i18n check, ZIP build
 ```
 
 ## Contributing

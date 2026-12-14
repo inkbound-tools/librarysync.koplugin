@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from http.server import ThreadingHTTPServer
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -187,6 +188,28 @@ class EndToEndSyncTests(unittest.TestCase):
         self.assertNotEqual(res3.returncode, 0)
         self.assertIn("Existing file modified locally", res3.stderr)
         self.assertEqual((self.dest / "SciFi/Dune.epub").read_bytes(), b"USER_MODIFIED")
+
+    def test_parallel_pool_multiple_files_and_cache(self):
+        batch = self.library_dir / "Batch"
+        batch.mkdir()
+        for idx in range(1, 7):
+            (batch / f"Book{idx:02d}.epub").write_bytes(f"PAYLOAD_{idx}_".encode() * 256)
+        select_entries(self.server_cfg, ["Batch"])
+        self.lib.manifest(force=True)
+        cfg = json.loads(self.client_json.read_text())
+        cfg["parallel_downloads"] = 3
+        atomic_json(self.client_json, cfg)
+
+        res1 = self.run_sync()
+        self.assertIn("SYNC_OK:6", res1.stdout)
+        for idx in range(1, 7):
+            self.assertEqual((self.dest / f"Batch/Book{idx:02d}.epub").read_bytes(), f"PAYLOAD_{idx}_".encode() * 256)
+        status_txt = (self.state_dir / "status.txt").read_text()
+        self.assertIn("files_completed=6", status_txt)
+        # Re-run hits checksum cache with zero errors and no leftover .partial/.rc files
+        res2 = self.run_sync()
+        self.assertIn("SYNC_OK:6", res2.stdout)
+        self.assertEqual(list(self.state_dir.glob("slot-*")), [])
 
 
 if __name__ == "__main__":

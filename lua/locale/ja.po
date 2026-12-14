@@ -1,6 +1,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Library Sync for KOReader v0.1.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-14 11:50+0100\n"
 "PO-Revision-Date: 2026-12-14 01:48+0100\n"
 "Last-Translator: pierspad\n"
 "Language-Team: ja\n"
@@ -9,44 +11,185 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-msgid "Invalid client.json configuration."
-msgstr "client.json の設定が無効です。"
+msgid "1 (Safe / low RAM)"
+msgstr "1 (安全 / 省メモリ)"
 
-msgid "Server URL not configured. Open Tools -> Library Sync -> Settings."
-msgstr "サーバー URL が未設定です。ツール -> Library Sync -> 設定を開いてください。"
+msgid ""
+"1. Expose a folder on your PC or NAS:\n"
+"   python3 server/library_server.py start ~/Books\n"
+"\n"
+"2. Copy the printed lsync://... code (or URL + token).\n"
+"   Use your LAN IP at home, or your 100.x.y.z Tailscale IP anywhere (Tailscale mode Auto turns Tailscale on only when needed).\n"
+"\n"
+"3. In KOReader open Quick setup and paste the code, or place client.json in:\n"
+"   koreader/settings/librarysync/client.json\n"
+"\n"
+"4. Tap Test server connection, then Sync library now. Only the chosen folder is mirrored; personal files and .sdr notes stay safe."
+msgstr ""
+"1. PCまたはNASでフォルダーを公開します:\n"
+"   python3 server/library_server.py start ~/Books\n"
+"\n"
+"2. 表示された lsync://... コード（またはURL＋トークン）をコピーします。\n"
+"   自宅ではLAN IP、外出先ではTailscale IP（100.x.y.z）を使用します（自動モードでは必要な時のみTailscaleが有効になります）。\n"
+"\n"
+"3. KOReaderの「クイック設定」に貼り付けるか、次の場所に client.json を配置します:\n"
+"   koreader/settings/librarysync/client.json\n"
+"\n"
+"4. 「サーバー接続をテスト」の後、「今すぐ同期」をタップします。個人ファイルと .sdr ノートは安全に保護されます。"
 
-msgid "Invalid server URL in configuration."
-msgstr "設定内のサーバー URL が無効です。"
+msgid "2 (Balanced, default)"
+msgstr "2 (バランス・既定)"
+
+msgid "3 (Fast)"
+msgstr "3 (高速)"
+
+msgid "4 (Maximum)"
+msgstr "4 (最大)"
+
+msgid "A sidecar folder contains unsafe characters; no files will be removed."
+msgstr "ノートフォルダに安全でない文字が含まれています。ファイルは削除されません。"
+
+msgid "Access token"
+msgstr "アクセストークン"
+
+msgid "Access token missing in quick setup."
+msgstr "クイック設定にアクセストークンがありません。"
 
 msgid "Access token not configured. Open Tools -> Library Sync -> Settings."
 msgstr "アクセストークンが未設定です。ツール -> Library Sync -> 設定を開いてください。"
 
-msgid "Invalid access token in configuration."
-msgstr "設定内のアクセストークンが無効です。"
+#, lua-format
+msgid "Access token: %s"
+msgstr "アクセストークン: %s"
 
-msgid "Invalid library_id in configuration."
-msgstr "設定内の library_id が無効です。"
+msgid "Always"
+msgstr "常に使用"
 
-msgid "Invalid destination folder."
-msgstr "保存先フォルダが無効です。"
+msgid "Apply"
+msgstr "適用"
+
+msgid "Auto (Tailscale URLs only)"
+msgstr "自動 (Tailscale URL のみ)"
+
+msgid "Backup .sdr notes before replacing or removing"
+msgstr "置換・削除前に .sdr ノートをバックアップ"
+
+msgid "Book server unreachable or request unauthorized."
+msgstr "ブックサーバーに接続できないか認証に失敗しました。"
+
+msgid "Cancel"
+msgstr "キャンセル"
+
+msgid "Checking connection and library…"
+msgstr "接続とライブラリを確認しています…"
 
 msgid "Configured size limits are out of allowed bounds."
 msgstr "設定されたサイズ制限が許容範囲外です。"
 
-msgid "Unable to read server manifest."
-msgstr "サーバーのマニフェストを読み取れません。"
+#, lua-format
+msgid "Connected! Server has %d books (%.2f GiB). Local free space: %.2f GiB."
+msgstr "接続成功！ サーバー: %d 冊 (%.2f GiB) · ローカル空き容量: %.2f GiB。"
 
-msgid "Server manifest is invalid or incomplete."
-msgstr "サーバーのマニフェストが無効または不完全です。"
+msgid "Connecting Tailscale to reach your library…"
+msgstr "ライブラリへ接続するため Tailscale を起動しています…"
 
-msgid "Server returned a different library than the configured one."
-msgstr "サーバーが設定とは異なるライブラリを返しました。"
+msgid "Destination folder"
+msgstr "保存先フォルダ"
 
-msgid "Server returned an empty library; no local files will be removed."
-msgstr "サーバーが空のライブラリを返しました。ローカルファイルは削除されません。"
+msgid "Destination folder contains a symlink or unsafe path."
+msgstr "保存先フォルダにシンボリックリンクまたは安全でないパスが含まれています。"
 
-msgid "Safety limits returned by server exceed local limits."
-msgstr "サーバーの安全制限がローカル制限を超えています。"
+msgid "Destination folder is unsafe."
+msgstr "保存先フォルダが安全ではありません。"
+
+msgid "Destination folder unavailable."
+msgstr "保存先フォルダが利用できません。"
+
+#, lua-format
+msgid "Destination: %s"
+msgstr "保存先: %s"
+
+msgid "Download interrupted for: "
+msgstr "ダウンロードが中断されました: "
+
+msgid "Error starting sync. Retry to resume."
+msgstr "同期の開始に失敗しました。再試行して再開してください。"
+
+#, lua-format
+msgid "Existing file modified locally: %s. Not overwritten."
+msgstr "既存のファイルがローカルで変更されています: %s。上書きしません。"
+
+msgid "Failed to copy local sidecar notes for: "
+msgstr "ローカルノートのコピーに失敗しました: "
+
+msgid "Insufficient free space to respect the configured safety reserve."
+msgstr "設定された安全予約容量を確保するための空き容量が不足しています。"
+
+msgid "Invalid JSON quick setup configuration."
+msgstr "クイック設定のJSONが無効です。"
+
+msgid "Invalid access token in configuration."
+msgstr "設定内のアクセストークンが無効です。"
+
+msgid "Invalid access token in quick setup."
+msgstr "クイック設定のアクセストークンが無効です。"
+
+msgid "Invalid client.json configuration."
+msgstr "client.json の設定が無効です。"
+
+msgid "Invalid destination folder in quick setup."
+msgstr "クイック設定の出力先フォルダーが無効です。"
+
+msgid "Invalid destination folder."
+msgstr "保存先フォルダが無効です。"
+
+msgid "Invalid library_id in configuration."
+msgstr "設定内の library_id が無効です。"
+
+msgid "Invalid parallel downloads value."
+msgstr "並列ダウンロード数が無効です。"
+
+msgid "Invalid quick setup code."
+msgstr "クイック設定コードが無効です。"
+
+msgid "Invalid server URL in configuration."
+msgstr "設定内のサーバー URL が無効です。"
+
+msgid "Invalid server URL in quick setup."
+msgstr "クイック設定のサーバーURLが無効です。"
+
+msgid "Invalid sidecar list; no files will be removed."
+msgstr "ノート一覧が無効です。ファイルは削除されません。"
+
+msgid "Library Sync"
+msgstr "Library Sync"
+
+msgid "Library exceeds configured safety limit."
+msgstr "ライブラリが設定された安全制限を超えています。"
+
+msgid "Library exceeds the configured size limit. No files were modified."
+msgstr "ライブラリが設定上限を超えています。ファイルは変更されません。"
+
+msgid "Library info & status"
+msgstr "ライブラリ情報と状態"
+
+msgid "Local copy failed for: "
+msgstr "ローカルコピーに失敗しました: "
+
+msgid "Local copy verification failed for: "
+msgstr "ローカルコピーの検証に失敗しました: "
+
+msgid "Local file candidate is a symlink."
+msgstr "ローカルの候補ファイルがシンボリックリンクです。"
+
+msgid "Local file changed during sync."
+msgstr "同期中にローカルファイルが変更されました。"
+
+msgid "Local file changed during transfer."
+msgstr "転送中にローカルファイルが変更されました。"
+
+msgid "Local file changed during transfer: "
+msgstr "転送中にローカルファイルが変更されました: "
 
 msgid "Manifest contains an invalid file path or entry."
 msgstr "マニフェストに無効なファイルパスまたはエントリが含まれています。"
@@ -54,29 +197,108 @@ msgstr "マニフェストに無効なファイルパスまたはエントリが
 msgid "Manifest contains case-colliding file paths."
 msgstr "マニフェストに大文字・小文字のみ異なるパスが含まれています。"
 
-msgid "Library exceeds configured safety limit."
-msgstr "ライブラリが設定された安全制限を超えています。"
-
 msgid "Manifest declared total size does not match file sizes."
 msgstr "マニフェストの合計サイズがファイルサイズと一致しません。"
 
-msgid "Unable to prepare secure connection config."
-msgstr "安全な接続設定を準備できません。"
+#, lua-format
+msgid "Max library size: %d GiB"
+msgstr "最大ライブラリサイズ: %d GiB"
 
-msgid "Book server unreachable or request unauthorized."
-msgstr "ブックサーバーに接続できないか認証に失敗しました。"
+#, lua-format
+msgid "Minimum free space: %d GiB"
+msgstr "最小空き容量: %d GiB"
 
-msgid "Sidecar notes backup failed; no files will be removed."
-msgstr ".sdr ノートのバックアップに失敗しました。ファイルは削除されません。"
+msgid "Mirror a curated folder from your book server onto KOReader with SHA-256 verification and sidecar backup."
+msgstr "ブックサーバーの選択フォルダを SHA-256 検証とノートバックアップ付きで KOReader に同期します。"
 
-msgid "Invalid sidecar list; no files will be removed."
-msgstr "ノート一覧が無効です。ファイルは削除されません。"
+msgid "Never"
+msgstr "使用しない"
 
-msgid "A sidecar folder contains unsafe characters; no files will be removed."
-msgstr "ノートフォルダに安全でない文字が含まれています。ファイルは削除されません。"
+msgid "No sync has been run yet."
+msgstr "まだ同期は実行されていません。"
 
-msgid "Unable to prepare sidecar backup."
-msgstr "ノートのバックアップを準備できません。"
+msgid "Obsolete file changed during sync; preserved."
+msgstr "同期中に古いファイルが変更されたため保持しました。"
+
+msgid "Obsolete file removed but ownership journal update failed; retry."
+msgstr "古いファイルを削除しましたが管理台帳の更新に失敗しました。再試行してください。"
+
+#, lua-format
+msgid "Parallel downloads: %d"
+msgstr "並列ダウンロード: %d"
+
+msgid "Paste an lsync:// code, URL|TOKEN, or JSON snippet."
+msgstr "lsync:// コード、URL|TOKEN、またはJSONを貼り付けてください。"
+
+msgid "Quick setup (paste code or JSON)"
+msgstr "クイック設定 (コードまたはJSONを貼り付け)"
+
+msgid "Quick setup applied. Tap Test server connection next."
+msgstr "クイック設定を適用しました。次に「サーバー接続をテスト」をタップしてください。"
+
+msgid "Quick setup input is empty."
+msgstr "クイック設定の入力が空です。"
+
+msgid "SHA-256 verification failed for: "
+msgstr "SHA-256 検証に失敗しました: "
+
+msgid "Safety limits returned by server exceed local limits."
+msgstr "サーバーの安全制限がローカル制限を超えています。"
+
+msgid "Save"
+msgstr "保存"
+
+msgid "Server URL"
+msgstr "サーバー URL"
+
+msgid "Server URL not configured. Open Tools -> Library Sync -> Settings."
+msgstr "サーバー URL が未設定です。ツール -> Library Sync -> 設定を開いてください。"
+
+#, lua-format
+msgid "Server URL: %s"
+msgstr "サーバー URL: %s"
+
+msgid "Server did not confirm sidecar backup; no files will be removed."
+msgstr "サーバーがノートバックアップを確認しませんでした。ファイルは削除されません。"
+
+msgid "Server manifest is invalid or incomplete."
+msgstr "サーバーのマニフェストが無効または不完全です。"
+
+msgid "Server returned a different library than the configured one."
+msgstr "サーバーが設定とは異なるライブラリを返しました。"
+
+msgid "Server returned a different library; aborted for safety."
+msgstr "サーバーが別のライブラリを返しました。安全のため中止しました。"
+
+msgid "Server returned an empty library; no local files will be removed."
+msgstr "サーバーが空のライブラリを返しました。ローカルファイルは削除されません。"
+
+#, lua-format
+msgid ""
+"Server: %s\n"
+"Destination: %s\n"
+"Parallel downloads: %d\n"
+"Tailscale: %s\n"
+"Config file: %s\n"
+"Free space: %s\n"
+"Last sync: %s"
+msgstr ""
+"サーバー: %s\n"
+"保存先: %s\n"
+"並列ダウンロード: %d\n"
+"Tailscale: %s\n"
+"設定ファイル: %s\n"
+"空き容量: %s\n"
+"前回の同期: %s"
+
+msgid "Setting saved."
+msgstr "設定を保存しました。"
+
+msgid "Settings"
+msgstr "設定"
+
+msgid "Setup guide"
+msgstr "セットアップガイド"
 
 msgid "Sidecar archive creation failed; no files will be removed."
 msgstr "ノートアーカイブの作成に失敗しました。ファイルは削除されません。"
@@ -87,129 +309,17 @@ msgstr "ノートのバックアップが 64 MiB を超えています。ファ�
 msgid "Sidecar backup upload failed; no files will be removed."
 msgstr "ノートバックアップの送信に失敗しました。ファイルは削除されません。"
 
-msgid "Server did not confirm sidecar backup; no files will be removed."
-msgstr "サーバーがノートバックアップを確認しませんでした。ファイルは削除されません。"
-
-msgid "Unsafe library path; no file overwritten."
-msgstr "安全でないライブラリパスです。ファイルは上書きされません。"
-
-msgid "Unable to create library subfolder."
-msgstr "ライブラリのサブフォルダを作成できません。"
-
-msgid "Local file changed during transfer."
-msgstr "転送中にローカルファイルが変更されました。"
-
-msgid "Unable to finalize downloaded file."
-msgstr "ダウンロードしたファイルを保存完了できません。"
-
-msgid "Download interrupted for: "
-msgstr "ダウンロードが中断されました: "
-
-msgid "Size mismatch for: "
-msgstr "サイズが一致しません: "
-
-msgid "SHA-256 verification failed for: "
-msgstr "SHA-256 検証に失敗しました: "
-
-msgid "Local file changed during transfer: "
-msgstr "転送中にローカルファイルが変更されました: "
-
-msgid "Unable to finalize downloaded file: "
-msgstr "ダウンロードファイルを保存できません: "
-
-msgid "Server returned a different library; aborted for safety."
-msgstr "サーバーが別のライブラリを返しました。安全のため中止しました。"
-
-msgid "Destination folder contains a symlink or unsafe path."
-msgstr "保存先フォルダにシンボリックリンクまたは安全でないパスが含まれています。"
-
-msgid "Unsafe library path: "
-msgstr "安全でないライブラリパス: "
-
-#, lua-format
-msgid "Existing file modified locally: %s. Not overwritten."
-msgstr "既存のファイルがローカルで変更されています: %s。上書きしません。"
-
-msgid "Unsafe obsolete path; no files removed."
-msgstr "安全でない古いパスです。ファイルは削除されません。"
-
-msgid "Unable to check available storage space."
-msgstr "空き容量を確認できません。"
-
-msgid "Insufficient free space to respect the configured safety reserve."
-msgstr "設定された安全予約容量を確保するための空き容量が不足しています。"
-
-msgid "Destination folder unavailable."
-msgstr "保存先フォルダが利用できません。"
-
-msgid "Destination folder is unsafe."
-msgstr "保存先フォルダが安全ではありません。"
+msgid "Sidecar notes backup failed; no files will be removed."
+msgstr ".sdr ノートのバックアップに失敗しました。ファイルは削除されません。"
 
 msgid "Sidecar path contains a symlink."
 msgstr "ノートパスにシンボリックリンクが含まれています。"
 
-msgid "Failed to copy local sidecar notes for: "
-msgstr "ローカルノートのコピーに失敗しました: "
+msgid "Size mismatch for: "
+msgstr "サイズが一致しません: "
 
-msgid "Local file candidate is a symlink."
-msgstr "ローカルの候補ファイルがシンボリックリンクです。"
-
-msgid "Unmanaged temporary file already exists for: "
-msgstr "管理外の一時ファイルがすでに存在します: "
-
-msgid "Local copy failed for: "
-msgstr "ローカルコピーに失敗しました: "
-
-msgid "Local copy verification failed for: "
-msgstr "ローカルコピーの検証に失敗しました: "
-
-msgid "Local file changed during sync."
-msgstr "同期中にローカルファイルが変更されました。"
-
-msgid "Unable to finalize local copy."
-msgstr "ローカルコピーを完了できません。"
-
-msgid "Unable to record verified file; retry to resume."
-msgstr "検証済みファイルを記録できません。再試行して再開してください。"
-
-msgid "Obsolete file changed during sync; preserved."
-msgstr "同期中に古いファイルが変更されたため保持しました。"
-
-msgid "Unable to remove obsolete file; sync paused."
-msgstr "古いファイルを削除できません。同期を一時停止しました。"
-
-msgid "Obsolete file removed but ownership journal update failed; retry."
-msgstr "古いファイルを削除しましたが管理台帳の更新に失敗しました。再試行してください。"
-
-msgid "Sync library now"
-msgstr "今すぐライブラリを同期"
-
-#, lua-format
-msgid "Syncing: %d / %d books. Tap here to cancel safely; you can resume later."
-msgstr "同期中: %d / %d 冊。タップで安全にキャンセル（後で再開可能）。"
-
-#, lua-format
-msgid "To transfer several GiB, connect power or wait for at least 70% battery."
-msgstr "数 GiB を転送するには電源に接続するかバッテリー残量 70% 以上にしてください。"
-
-msgid "Tailscale plugin is not installed in KOReader."
-msgstr "Tailscale プラグインが KOReader にインストールされていません。"
-
-msgid "Connecting Tailscale to reach your library…"
-msgstr "ライブラリへ接続するため Tailscale を起動しています…"
-
-msgid "Tailscale did not connect. Check Tailscale login on this device."
-msgstr "Tailscale に接続できませんでした。この端末のログイン状態を確認してください。"
-
-msgid "Checking connection and library…"
-msgstr "接続とライブラリを確認しています…"
-
-msgid "Library exceeds the configured size limit. No files were modified."
-msgstr "ライブラリが設定上限を超えています。ファイルは変更されません。"
-
-#, lua-format
-msgid "Syncing %d books. Tap here to cancel safely; you can resume later."
-msgstr "%d 冊を同期中。タップで安全にキャンセル（後で再開可能）。"
+msgid "Subprocess failed; retry to resume."
+msgstr "サブプロセスが失敗しました。再試行して再開してください。"
 
 msgid "Sync cancelled. Verified files are preserved; you can resume later."
 msgstr "同期をキャンセルしました。検証済みファイルは保持され、後で再開できます。"
@@ -218,95 +328,82 @@ msgstr "同期をキャンセルしました。検証済みファイルは保持
 msgid "Sync complete: %s books."
 msgstr "同期完了: %s 冊。"
 
-msgid "Subprocess failed; retry to resume."
-msgstr "サブプロセスが失敗しました。再試行して再開してください。"
+msgid "Sync library now"
+msgstr "今すぐライブラリを同期"
 
-msgid "Error starting sync. Retry to resume."
-msgstr "同期の開始に失敗しました。再試行して再開してください。"
+#, lua-format
+msgid "Syncing: %d / %d books. Tap here to cancel safely; you can resume later."
+msgstr "同期中: %d / %d 冊。タップで安全にキャンセル（後で再開可能）。"
 
-msgid "Unable to connect Wi-Fi."
-msgstr "Wi-Fi に接続できません。"
+msgid "Tailscale did not connect. Check Tailscale login on this device."
+msgstr "Tailscale に接続できませんでした。この端末のログイン状態を確認してください。"
 
-msgid "Cancel"
-msgstr "キャンセル"
+#, lua-format
+msgid "Tailscale mode: %s"
+msgstr "Tailscale モード: %s"
 
-msgid "Save"
-msgstr "保存"
+msgid "Tailscale plugin is not installed in KOReader."
+msgstr "Tailscale プラグインが KOReader にインストールされていません。"
 
-msgid "Setting saved."
-msgstr "設定を保存しました。"
+msgid "Test server connection"
+msgstr "サーバー接続をテスト"
 
 msgid "Testing connection to book server…"
 msgstr "ブックサーバーへの接続をテストしています…"
 
-#, lua-format
-msgid "Connected! Server has %d books (%.2f GiB). Local free space: %.2f GiB."
-msgstr "接続成功！ サーバー: %d 冊 (%.2f GiB) · ローカル空き容量: %.2f GiB。"
+msgid "To transfer several GiB, connect power or wait for at least 70% battery."
+msgstr "数 GiB を転送するには電源に接続するかバッテリー残量 70% 以上にしてください。"
+
+msgid "Unable to check available storage space."
+msgstr "空き容量を確認できません。"
+
+msgid "Unable to connect Wi-Fi."
+msgstr "Wi-Fi に接続できません。"
+
+msgid "Unable to create library subfolder."
+msgstr "ライブラリのサブフォルダを作成できません。"
+
+msgid "Unable to finalize downloaded file."
+msgstr "ダウンロードしたファイルを保存完了できません。"
+
+msgid "Unable to finalize downloaded file: "
+msgstr "ダウンロードファイルを保存できません: "
+
+msgid "Unable to finalize local copy."
+msgstr "ローカルコピーを完了できません。"
+
+msgid "Unable to prepare secure connection config."
+msgstr "安全な接続設定を準備できません。"
+
+msgid "Unable to prepare sidecar backup."
+msgstr "ノートのバックアップを準備できません。"
+
+msgid "Unable to read server manifest."
+msgstr "サーバーのマニフェストを読み取れません。"
+
+msgid "Unable to record verified file; retry to resume."
+msgstr "検証済みファイルを記録できません。再試行して再開してください。"
+
+msgid "Unable to remove obsolete file; sync paused."
+msgstr "古いファイルを削除できません。同期を一時停止しました。"
+
+msgid "Unmanaged temporary file already exists for: "
+msgstr "管理外の一時ファイルがすでに存在します: "
+
+msgid "Unsafe library path: "
+msgstr "安全でないライブラリパス: "
+
+msgid "Unsafe library path; no file overwritten."
+msgstr "安全でないライブラリパスです。ファイルは上書きされません。"
+
+msgid "Unsafe obsolete path; no files removed."
+msgstr "安全でない古いパスです。ファイルは削除されません。"
+
+msgid "configured"
+msgstr "設定済み"
 
 msgid "not set"
 msgstr "未設定"
 
 msgid "unknown"
 msgstr "不明"
-
-msgid "No sync has been run yet."
-msgstr "まだ同期は実行されていません。"
-
-#, lua-format
-msgid "Server: %s\nDestination: %s\nTailscale: %s\nFree space: %s\nLast sync: %s"
-msgstr "サーバー: %s\n保存先: %s\nTailscale: %s\n空き容量: %s\n最終同期: %s"
-
-msgid "Library Sync"
-msgstr "Library Sync"
-
-msgid "Test server connection"
-msgstr "サーバー接続をテスト"
-
-msgid "Library info & status"
-msgstr "ライブラリ情報と状態"
-
-msgid "Settings"
-msgstr "設定"
-
-#, lua-format
-msgid "Server URL: %s"
-msgstr "サーバー URL: %s"
-
-msgid "Server URL"
-msgstr "サーバー URL"
-
-#, lua-format
-msgid "Access token: %s"
-msgstr "アクセストークン: %s"
-
-msgid "configured"
-msgstr "設定済み"
-
-msgid "Access token"
-msgstr "アクセストークン"
-
-#, lua-format
-msgid "Destination: %s"
-msgstr "保存先: %s"
-
-msgid "Destination folder"
-msgstr "保存先フォルダ"
-
-#, lua-format
-msgid "Tailscale mode: %s"
-msgstr "Tailscale モード: %s"
-
-msgid "Auto (Tailscale URLs only)"
-msgstr "自動 (Tailscale URL のみ)"
-
-msgid "Always"
-msgstr "常に使用"
-
-msgid "Never"
-msgstr "使用しない"
-
-msgid "Backup .sdr notes before replacing or removing"
-msgstr "置換・削除前に .sdr ノートをバックアップ"
-
-msgid "Mirror a curated folder from your book server onto KOReader with SHA-256 verification and sidecar backup."
-msgstr "ブックサーバーの選択フォルダを SHA-256 検証とノートバックアップ付きで KOReader に同期します。"

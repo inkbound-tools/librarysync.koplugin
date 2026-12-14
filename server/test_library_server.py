@@ -1,3 +1,4 @@
+import base64
 import io
 import json
 import os
@@ -6,14 +7,13 @@ import tarfile
 import tempfile
 import threading
 import unittest
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 os.environ["LIBRARY_SYNC_QUIET"] = "1"
-from library_server import Library, atomic_json, handler, select_entries
+from library_server import FastHTTPServer, Library, atomic_json, build_pairing_code, handler, prepare_quick_start, select_entries
 
 
 class LibraryServerTests(unittest.TestCase):
@@ -110,7 +110,7 @@ class LibraryServerTests(unittest.TestCase):
         self.assertEqual(len(list((self.root / "backups").glob("sidecars-*.tar"))), 1)
 
     def test_authenticated_manifest_and_resumable_download(self):
-        server = ThreadingHTTPServer(("127.0.0.1", 0), handler(self.lib))
+        server = FastHTTPServer(("127.0.0.1", 0), handler(self.lib))
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         url = f"http://127.0.0.1:{server.server_port}"
@@ -125,6 +125,8 @@ class LibraryServerTests(unittest.TestCase):
             digest = manifest["files"][0]["sha256"]
             with urlopen(Request(url + "/v1/files/" + digest, headers={**headers, "Range": "bytes=6-"})) as response:
                 self.assertEqual(response.status, 206)
+                self.assertEqual(response.headers.get("Accept-Ranges"), "bytes")
+                self.assertEqual(int(response.headers.get("Content-Length", "-1")), len(self.book.read_bytes()) - 6)
                 self.assertEqual(response.read(), self.book.read_bytes()[6:])
             with self.assertRaises(HTTPError) as error:
                 urlopen(Request(url + "/v1/files/" + digest, headers={**headers, "Range": "bytes=9999-"}))
@@ -134,6 +136,23 @@ class LibraryServerTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
             thread.join()
+
+    def test_quick_start_config_and_pairing_code(self):
+        cfg_path = self.root / "quick/server.json"
+        cfg, urls, pairing = prepare_quick_start(cfg_path, self.books, ["0.0.0.0"], 8199, 25, 2)
+        self.assertEqual(cfg["library_dir"], str(self.books.resolve()))
+        self.assertEqual(cfg["selection_dir"], str(self.books.resolve()))
+        self.assertEqual(cfg["max_bytes"], 25 * 1024 ** 3)
+        self.assertEqual(cfg["reserve_bytes"], 2 * 1024 ** 3)
+        self.assertTrue(len(cfg["token"]) >= 32)
+        self.assertTrue(urls)
+        self.assertTrue(pairing.startswith("lsync://"))
+        b64 = pairing[len("lsync://"):]
+        b64 += "=" * (-len(b64) % 4)
+        decoded = json.loads(base64.urlsafe_b64decode(b64).decode("utf-8"))
+        self.assertEqual(decoded["t"], cfg["token"])
+        self.assertEqual(decoded["u"], urls)
+        self.assertEqual(build_pairing_code(urls, cfg["token"]), pairing)
 
 
 if __name__ == "__main__":
