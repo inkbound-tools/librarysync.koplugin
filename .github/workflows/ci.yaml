@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ci:
+    name: Lint, test and package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install LuaJIT, luacheck and gettext
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y luajit lua5.1 luarocks gettext curl zip unzip
+          sudo luarocks install luacheck
+
+      - name: make ci
+        run: make ci
+
+      - name: Preserve the tested package
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: koplugin-package
+          path: build/*.zip
+          if-no-files-found: error
+          retention-days: 14

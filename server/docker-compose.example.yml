@@ -1,0 +1,13 @@
+services:
+  library-sync:
+    build: .
+    container_name: library-sync
+    restart: unless-stopped
+    ports:
+      - "8093:8093"
+    volumes:
+      - ./config:/config
+      - /path/to/your/books:/data/books
+    # Initialize once before first start:
+    # docker compose run --rm library-sync init --config /config/server.json --root /data/books --bind 0.0.0.0
+    # docker compose run --rm library-sync select --config /config/server.json --all

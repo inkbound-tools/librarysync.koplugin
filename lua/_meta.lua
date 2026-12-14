@@ -1,0 +1,10 @@
+local _ = require("gettext")
+
+return {
+    fullname = _("Library Sync"),
+    description = _(
+        "Mirror a curated folder from your book server onto KOReader with SHA-256 verification and sidecar backup."
+    ),
+    version = "v0.1.0",
+    author = "pierspad",
+}

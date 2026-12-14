@@ -1,0 +1,107 @@
+package.path = "./lua/?.lua;./spec/?.lua;" .. package.path
+
+package.preload["gettext"] = function()
+    return function(s) return s end
+end
+
+local Util = require("ls_util")
+local Config = require("ls_config")
+local Manifest = require("ls_manifest")
+local SyncEngine = require("ls_sync")
+local Json = require("json_helper")
+
+local function quote(s)
+    return "'" .. tostring(s):gsub("'", "'\\''") .. "'"
+end
+
+local lfs = {
+    attributes = function(path)
+        local ok, out = Util.runCommand("stat -c '%F|%s|%Y|%i|%d' " .. quote(path) .. " 2>/dev/null")
+        if not ok then return nil end
+        local mode, size, mtime, ino, dev = out:match("([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]+)")
+        if not mode then return nil end
+        return {
+            mode = mode:match("regular") and "file" or (mode:match("directory") and "directory" or "other"),
+            size = tonumber(size),
+            modification = tonumber(mtime),
+            ino = tonumber(ino),
+            dev = tonumber(dev),
+        }
+    end,
+    symlinkattributes = function(path)
+        local ok, out = Util.runCommand("stat -c '%F' " .. quote(path) .. " 2>/dev/null")
+        if not ok then return nil end
+        if out:match("symbolic link") then return { mode = "link" } end
+        return { mode = out:match("directory") and "directory" or "file" }
+    end,
+}
+
+-- 1. runCommand exit codes
+local ok0, out0 = Util.runCommand("printf 'hello'")
+assert(ok0 == true and out0 == "hello", "runCommand exit 0 failed")
+local ok1, out1 = Util.runCommand("printf 'boom'; exit 7")
+assert(ok1 == false and out1 == "boom", "runCommand exit 7 failed")
+
+-- 2. safeRelativePath checks
+assert(Util.safeRelativePath("Books/Dune.epub") == true)
+assert(Util.safeRelativePath("../escape.pdf") == false)
+assert(Util.safeRelativePath("/abs.pdf") == false)
+assert(Util.safeRelativePath("Books/Note.sdr/meta.lua") == false)
+assert(Util.safeRelativePath("bad\\path.pdf") == false)
+
+-- 3. Tailscale URL detection
+assert(Util.isTailscaleUrl("http://100.119.67.78:8093") == true)
+assert(Util.isTailscaleUrl("https://mybox.tailnet.ts.net:8443") == true)
+assert(Util.isTailscaleUrl("http://192.168.1.10:8093") == false)
+assert(Util.isTailscaleUrl("http://100.63.0.1:8093") == false)
+
+-- 4. Config validation & NUL/newline rejection under LuaJIT 2.1
+local temp = "/tmp/ls_unit_" .. tostring(os.time())
+os.execute("rm -rf " .. quote(temp) .. " && mkdir -p " .. quote(temp .. "/state"))
+local client_json = temp .. "/state/client.json"
+Util.writeFile(client_json, '{"version":1,"library_id":"lib1","token":"secret_token_123456","base_urls":["http://192.168.1.5:8093"],"max_bytes":1073741824,"reserve_bytes":536870912}')
+local cfg, cerr = Config.load{
+    settings = {},
+    client_json_path = client_json,
+    default_destination = temp .. "/Library",
+    Json = Json,
+}
+assert(cfg and not cerr, "Config.load from client.json failed: " .. tostring(cerr))
+assert(Config.shouldUseTailscale(cfg) == false, "LAN IP must not require Tailscale in auto mode")
+
+local bad_cfg, _ = Config.load{
+    settings = { server_url = "http://192.168.1.5:8093", token = "bad\0token" },
+    default_destination = temp .. "/Library",
+    Json = Json,
+}
+assert(bad_cfg == nil, "NUL token must be rejected")
+
+-- 5. Checksum cache + newline filename roundtrip + ownership journal
+local engine = SyncEngine:new{
+    destination = temp .. "/Library",
+    state_dir = temp .. "/state",
+    lfs = lfs,
+    Json = Json,
+}
+local odd = temp .. "/sample\nfile.bin"
+assert(Util.writeFile(odd, "ODD!"))
+engine.hash_cache = {}
+local d1 = engine:fileHash(odd)
+assert(d1 and #d1 == 64)
+engine.hash_cache = Manifest.loadHashCache(engine.cache_path)
+assert(engine.hash_cache[odd] and engine.hash_cache[odd].hash == d1, "hash cache must roundtrip newline paths")
+
+local entries = {
+    ["alpha/one.pdf"] = { path = "alpha/one.pdf", size = 4, mtime = 1, sha256 = string.rep("a", 64) },
+    ["beta/two.pdf"] = { path = "beta/two.pdf", size = 8, mtime = 2, sha256 = string.rep("b", 64) },
+}
+assert(Manifest.saveOwnership(engine.manifest_path, entries, "lib1", "snap1"))
+local loaded = Manifest.loadPreviousManifest(engine.manifest_path, Json)
+assert(loaded and #loaded.files == 2, "ownership journal roundtrip failed")
+
+-- 6. cancelActiveCurl safety
+Util.writeFile(engine.active_curl_path, "999999\n")
+engine:cancelActiveCurl()
+
+os.execute("rm -rf " .. quote(temp))
+print("LuaJIT unit tests passed")

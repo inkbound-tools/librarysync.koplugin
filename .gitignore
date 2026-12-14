@@ -1,0 +1,20 @@
+# Built packages and staging artifacts
+build/
+*.zip
+*.ljbc
+
+# Local private configs (never commit tokens or server secrets)
+server.json
+client.json
+config/
+kindle.env
+.kindle.env
+
+# Python / Node / OS caches
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+.DS_Store
+.directory
+.idea/

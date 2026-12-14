@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "library_id": "00000000-0000-0000-0000-000000000000",
+  "token": "GENERATED_ON_SERVER_BY_INIT",
+  "library_dir": "/data/books/Library",
+  "selection_dir": "/data/books/Selected",
+  "sidecar_backup_dir": "/data/books/SidecarBackups",
+  "bind": ["0.0.0.0"],
+  "port": 8093,
+  "max_bytes": 42949672960,
+  "reserve_bytes": 4294967296
+}

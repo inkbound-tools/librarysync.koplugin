@@ -1,0 +1,14 @@
+[Unit]
+Description=Library Sync HTTP Server for KOReader
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/librarysync/server/library_server.py serve --config /opt/librarysync/config/server.json
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=default.target
