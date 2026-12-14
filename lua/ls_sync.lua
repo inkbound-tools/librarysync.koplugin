@@ -36,9 +36,18 @@ function SyncEngine:ensureStateDir()
     return ok
 end
 
+local function isPartialPath(path)
+    return type(path) == "string" and path:sub(-8) == ".partial"
+end
+
+local function hashSignature(attr)
+    return tostring(attr.size or 0) .. ":" .. tostring(attr.modification or 0)
+end
+
 function SyncEngine:writeStatus(state, current_path, message)
     self:ensureStateDir()
-    local file = io.open(self.status_path, "w")
+    local tmp = self.status_path .. ".tmp"
+    local file = io.open(tmp, "w")
     if not file then
         return
     end
@@ -57,19 +66,28 @@ function SyncEngine:writeStatus(state, current_path, message)
     if message then
         file:write("message=" .. clean(message) .. "\n")
     end
+    file:flush()
     file:close()
-    os.execute("chmod 600 " .. Util.shellQuote(self.status_path) .. " 2>/dev/null")
+    if os.rename(tmp, self.status_path) then
+        os.execute("chmod 600 " .. Util.shellQuote(self.status_path) .. " 2>/dev/null")
+    else
+        os.remove(tmp)
+    end
     if self.on_status then
         self.on_status(state, self.completed_files, self.total_files, current_path, message)
     end
 end
 
-function SyncEngine:runCurl(command)
+function SyncEngine:runTrackedCommand(command)
     self:ensureStateDir()
     local pidfile = self.active_curl_path
-    local wrapped = command .. " & curl_pid=$!; echo $curl_pid > " .. Util.shellQuote(pidfile)
-        .. "; wait $curl_pid; curl_result=$?; rm -f " .. Util.shellQuote(pidfile) .. "; exit $curl_result"
+    local wrapped = command .. " & child_pid=$!; echo $child_pid > " .. Util.shellQuote(pidfile)
+        .. "; wait $child_pid; child_result=$?; rm -f " .. Util.shellQuote(pidfile) .. "; exit $child_result"
     return Util.runCommand(wrapped)
+end
+
+function SyncEngine:runCurl(command)
+    return self:runTrackedCommand(command)
 end
 
 function SyncEngine:cancelActiveCurl()
@@ -78,8 +96,11 @@ function SyncEngine:cancelActiveCurl()
         return
     end
     local ok, exe = Util.runCommand("readlink -f /proc/" .. pid .. "/exe 2>/dev/null")
-    if ok and exe and exe:match("/curl%s*$") then
-        os.execute("kill " .. pid .. " 2>/dev/null")
+    local ok_comm, comm = Util.runCommand("cat /proc/" .. pid .. "/comm 2>/dev/null")
+    local exe_match = ok and exe and (exe:match("/curl%s*$") or exe:match("/sha256sum%s*$") or exe:match("/busybox%s*$"))
+    local comm_match = ok_comm and comm and (comm:match("^curl%s*$") or comm:match("^sha256sum%s*$"))
+    if exe_match or comm_match then
+        os.execute("kill -TERM " .. pid .. " 2>/dev/null; sleep 1; kill -KILL " .. pid .. " 2>/dev/null")
     end
     os.remove(self.active_curl_path)
 end
@@ -107,38 +128,59 @@ function SyncEngine:existingSize(path)
     return nil
 end
 
-function SyncEngine:fileHash(path, force)
+function SyncEngine:flushHashCache()
+    if self.hash_cache_dirty then
+        Manifest.saveHashCache(self.cache_path, self.hash_cache)
+        self.hash_cache_dirty = false
+        self.hash_cache_pending = 0
+    end
+end
+
+function SyncEngine:fileHash(path, force, defer_save)
     local attr = self.lfs.attributes(path)
     if not attr or attr.mode ~= "file" then
         return nil
     end
     self.hash_cache = self.hash_cache or {}
-    local signature = table.concat({ attr.size or 0, attr.modification or 0, attr.ino or 0, attr.dev or 0 }, ":")
+    local signature = hashSignature(attr)
     local cached = self.hash_cache[path]
     if not force and cached and cached.signature == signature then
         return cached.hash
     end
-    local ok, output = Util.runCommand("sha256sum " .. Util.shellQuote(path))
+    local ok, output = self:runTrackedCommand("sha256sum " .. Util.shellQuote(path))
     if not ok then
         return nil
     end
     local digest = output:match("^\\?([0-9a-fA-F]+)")
     if digest and #digest == 64 then
         digest = digest:lower()
-        self.hash_cache[path] = { signature = signature, hash = digest }
-        Manifest.saveHashCache(self.cache_path, self.hash_cache)
+        if not isPartialPath(path) then
+            self.hash_cache[path] = { signature = signature, hash = digest }
+            if defer_save then
+                self.hash_cache_dirty = true
+                self.hash_cache_pending = (self.hash_cache_pending or 0) + 1
+                if self.hash_cache_pending >= 8 then
+                    self:flushHashCache()
+                end
+            else
+                Manifest.saveHashCache(self.cache_path, self.hash_cache)
+            end
+        end
         return digest
     end
     return nil
 end
 
 function SyncEngine:rememberHash(path, digest)
+    if isPartialPath(path) then
+        return
+    end
     local attr = self.lfs.attributes(path)
     if not attr or not digest then
         return
     end
     self.hash_cache = self.hash_cache or {}
-    local signature = table.concat({ attr.size or 0, attr.modification or 0, attr.ino or 0, attr.dev or 0 }, ":")
+    local signature = hashSignature(attr)
     self.hash_cache[path] = { signature = signature, hash = digest:lower() }
     Manifest.saveHashCache(self.cache_path, self.hash_cache)
 end
@@ -211,31 +253,39 @@ end
 
 function SyncEngine:fetchManifest(config)
     self:ensureStateDir()
+    self:writeStatus("fetching-manifest")
     for idx, base_url in ipairs(config.base_urls) do
         self.base_url = base_url
-        local incoming = self.manifest_path .. ".incoming"
-        os.remove(incoming)
-        local command = "curl --silent --show-error --fail --connect-timeout 8 --max-time 15 --config "
-            .. Util.shellQuote(config.curl_path) .. " -H 'Accept: application/json' -o " .. Util.shellQuote(incoming)
-            .. " " .. Util.shellQuote(base_url .. "/v1/manifest")
-        local ok = self:runCurl(command)
-        if ok then
-            local manifest, err = Manifest.decodeManifest(
-                incoming, config.library_id, config.max_bytes, config.reserve_bytes, self.Json
-            )
-            if not manifest then
-                os.remove(incoming)
-                return nil, err
+        for attempt = 1, 2 do
+            local incoming = self.manifest_path .. ".incoming"
+            os.remove(incoming)
+            local command = "curl --silent --show-error --fail"
+                .. " --connect-timeout 10 --max-time 25 --retry 1 --retry-delay 2 --config "
+                .. Util.shellQuote(config.curl_path) .. " -H 'Accept: application/json' -o "
+                .. Util.shellQuote(incoming) .. " " .. Util.shellQuote(base_url .. "/v1/manifest")
+            local ok = self:runCurl(command)
+            if ok then
+                local manifest, err = Manifest.decodeManifest(
+                    incoming, config.library_id, config.max_bytes, config.reserve_bytes, self.Json
+                )
+                if not manifest then
+                    os.remove(incoming)
+                    return nil, err
+                end
+                return manifest, incoming
             end
-            return manifest, incoming
+            os.remove(incoming)
+            if attempt < 2 then
+                os.execute("sleep 2")
+            end
         end
-        os.remove(incoming)
     end
     return nil, _("Book server unreachable or request unauthorized.")
 end
 
 function SyncEngine:sidecarExists(path)
-    return Util.runCommand("test -d " .. Util.shellQuote(path .. ".sdr"))
+    local attr = self.lfs.attributes(path .. ".sdr")
+    return attr ~= nil and attr.mode == "directory"
 end
 
 function SyncEngine:requestSidecarBackup(config)
@@ -311,49 +361,62 @@ function SyncEngine:downloadFile(config, entry, expected)
     if not Util.runCommand("mkdir -p " .. Util.shellQuote(parent)) then
         return false, _("Unable to create library subfolder.")
     end
-    local size = self:existingSize(partial)
-    if size and size > entry.size then
-        os.remove(partial)
-        size = nil
-    end
-    if size == entry.size then
-        local digest = self:fileHash(partial)
-        if digest and digest:lower() == entry.sha256:lower() then
-            if not self:expectedTargetMatches(path, expected) then
-                return false, _("Local file changed during transfer.")
-            end
-            if not os.rename(partial, path) then
-                return false, _("Unable to finalize downloaded file.")
-            end
-            self:rememberHash(path, digest)
-            return true
+
+    local backoffs = { 2, 5 }
+    local last_err = _("Download interrupted for: ") .. entry.path
+    for attempt = 1, 3 do
+        local size = self:existingSize(partial)
+        if size and size > entry.size then
+            os.remove(partial)
+            size = nil
         end
-        os.remove(partial)
-        size = nil
+        if size == entry.size then
+            local digest = self:fileHash(partial)
+            if digest and digest:lower() == entry.sha256:lower() then
+                if not self:expectedTargetMatches(path, expected) then
+                    return false, _("Local file changed during transfer.")
+                end
+                if not os.rename(partial, path) then
+                    return false, _("Unable to finalize downloaded file.")
+                end
+                self:rememberHash(path, digest)
+                return true
+            end
+            os.remove(partial)
+            size = nil
+        end
+
+        local command = "curl --silent --show-error --fail --connect-timeout 10 --max-time 0"
+            .. " --speed-limit 4096 --speed-time 45 --retry 3 --retry-delay 2 --config "
+            .. Util.shellQuote(config.curl_path) .. (size and size > 0 and " -C -" or "")
+            .. " -o " .. Util.shellQuote(partial)
+            .. " " .. Util.shellQuote(self.base_url .. "/v1/files/" .. entry.sha256)
+        local ok = self:runCurl(command)
+        if not ok then
+            last_err = _("Download interrupted for: ") .. entry.path
+        elseif self:existingSize(partial) ~= entry.size then
+            last_err = _("Size mismatch for: ") .. entry.path
+        else
+            local digest = self:fileHash(partial, true)
+            if not digest or digest:lower() ~= entry.sha256:lower() then
+                os.remove(partial)
+                last_err = _("SHA-256 verification failed for: ") .. entry.path
+            else
+                if not self:expectedTargetMatches(path, expected) then
+                    return false, _("Local file changed during transfer: ") .. entry.path
+                end
+                if not os.rename(partial, path) then
+                    return false, _("Unable to finalize downloaded file: ") .. entry.path
+                end
+                self:rememberHash(path, digest)
+                return true
+            end
+        end
+        if attempt < 3 then
+            os.execute("sleep " .. tostring(backoffs[attempt]))
+        end
     end
-    local command = "curl --silent --show-error --fail --connect-timeout 8 --max-time 0 --retry 2 --config "
-        .. Util.shellQuote(config.curl_path) .. (size and " -C -" or "") .. " -o " .. Util.shellQuote(partial)
-        .. " " .. Util.shellQuote(self.base_url .. "/v1/files/" .. entry.sha256)
-    local ok = self:runCurl(command)
-    if not ok then
-        return false, _("Download interrupted for: ") .. entry.path
-    end
-    if self:existingSize(partial) ~= entry.size then
-        return false, _("Size mismatch for: ") .. entry.path
-    end
-    local digest = self:fileHash(partial)
-    if not digest or digest:lower() ~= entry.sha256:lower() then
-        os.remove(partial)
-        return false, _("SHA-256 verification failed for: ") .. entry.path
-    end
-    if not self:expectedTargetMatches(path, expected) then
-        return false, _("Local file changed during transfer: ") .. entry.path
-    end
-    if not os.rename(partial, path) then
-        return false, _("Unable to finalize downloaded file: ") .. entry.path
-    end
-    self:rememberHash(path, digest)
-    return true
+    return false, last_err
 end
 
 function SyncEngine:buildLocalFileIndex(manifest)
@@ -411,8 +474,10 @@ function SyncEngine:estimateAlreadySyncedBytes(manifest)
     return already
 end
 
-function SyncEngine:sync(config, manifest, incoming)
+function SyncEngine:sync(config, manifest, incoming, battery_check_fn)
     self.hash_cache = Manifest.loadHashCache(self.cache_path)
+    self.hash_cache_dirty = false
+    self.hash_cache_pending = 0
     self.completed_files = 0
     self.completed_bytes = 0
     self.total_files = #manifest.files
@@ -448,21 +513,28 @@ function SyncEngine:sync(config, manifest, incoming)
     end
 
     for idx, entry in ipairs(manifest.files) do
+        self.completed_files = idx
+        if idx == 1 or idx % 5 == 0 or idx == #manifest.files then
+            self:writeStatus("preflight", entry.path)
+        end
         local path = self.destination .. "/" .. entry.path
         if not self:safeBookPath(entry.path, false) or not self:safeBookPath(entry.path .. ".partial", false) then
+            self:flushHashCache()
             return false, _("Unsafe library path: ") .. entry.path
         end
         local size = self:existingSize(path)
         if size then
-            local digest = self:fileHash(path)
+            local digest = self:fileHash(path, false, true)
             local old = old_by_path[entry.path]
             local same_new = size == entry.size and digest and digest:lower() == entry.sha256:lower()
             if not same_new then
-                digest = self:fileHash(path, true)
+                self:writeStatus("preflight", entry.path)
+                digest = self:fileHash(path, true, true)
                 same_new = size == entry.size and digest and digest:lower() == entry.sha256:lower()
             end
             local owned_old = old and size == old.size and digest and digest:lower() == old.sha256:lower()
             if not same_new and not owned_old then
+                self:flushHashCache()
                 return false, string.format(_("Existing file modified locally: %s. Not overwritten."), entry.path)
             end
             if not same_new then
@@ -479,6 +551,17 @@ function SyncEngine:sync(config, manifest, incoming)
             additions = additions + entry.size
         end
     end
+    self:flushHashCache()
+
+    if battery_check_fn then
+        local ready, reason = battery_check_fn(additions)
+        if not ready then
+            return false, reason
+        end
+    end
+
+    self.completed_files = 0
+    self.completed_bytes = 0
 
     for path, old in pairs(old_by_path) do
         if not incoming_by_path[path] then
@@ -488,7 +571,7 @@ function SyncEngine:sync(config, manifest, incoming)
             end
             local size = self:existingSize(full)
             if size then
-                local digest = self:fileHash(full, true)
+                local digest = self:fileHash(full, true, true)
                 if size == old.size and digest and digest:lower() == old.sha256:lower() then
                     to_remove[#to_remove + 1] = {
                         path = full,
@@ -502,6 +585,7 @@ function SyncEngine:sync(config, manifest, incoming)
             end
         end
     end
+    self:flushHashCache()
 
     local free = self:diskAvailable()
     if not free then
@@ -511,6 +595,7 @@ function SyncEngine:sync(config, manifest, incoming)
         return false, _("Insufficient free space to respect the configured safety reserve.")
     end
     if backup_needed then
+        self:writeStatus("backup-notes")
         local ok, err = self:requestSidecarBackup(config)
         if not ok then
             return false, err

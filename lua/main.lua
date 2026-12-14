@@ -119,12 +119,40 @@ function LibrarySync:closeMessage()
     end
 end
 
+local function readBatterySnapshot()
+    local ok, powerd = pcall(function() return Device:getPowerDevice() end)
+    if not ok or not powerd then
+        return { ok = false, capacity = nil, charging = false }
+    end
+    local read_ok, capacity, charging = pcall(function()
+        return powerd:getCapacity(), powerd:isCharging() or powerd:isCharged()
+    end)
+    if not read_ok then
+        return { ok = false, capacity = nil, charging = false }
+    end
+    return { ok = true, capacity = capacity, charging = charging == true }
+end
+
+local function checkBatteryForBytes(bytes_to_process, battery_state)
+    if bytes_to_process < GiB then
+        return true
+    end
+    if not battery_state or not battery_state.ok or type(battery_state.capacity) ~= "number" then
+        return true
+    end
+    if not battery_state.charging and battery_state.capacity < 70 then
+        return false, _("To transfer several GiB, connect power or wait for at least 70% battery.")
+    end
+    return true
+end
+
 function LibrarySync:updateProgress(progress)
     if not self.busy or self.message_widget ~= progress then
         self.progress_timer = nil
         return
     end
     local raw = Util.readFile(self.engine.status_path, 4096) or ""
+    local state = raw:match("state=([^\n]+)") or ""
     local done = tonumber(raw:match("files_completed=(%d+)")) or 0
     local total = tonumber(raw:match("files_total=(%d+)")) or self.engine.total_files or 0
     local bytes_done = tonumber(raw:match("bytes_completed=(%d+)")) or 0
@@ -141,6 +169,9 @@ function LibrarySync:updateProgress(progress)
         ),
     }
     local details = {}
+    if state ~= "" then
+        details[#details + 1] = state
+    end
     if bytes_total > 0 then
         details[#details + 1] = string.format("%.2f / %.2f GiB", bytes_done / GiB, bytes_total / GiB)
     end
@@ -158,26 +189,6 @@ function LibrarySync:updateProgress(progress)
     end
     self.progress_timer = timer_fn
     UIManager:scheduleIn(2, timer_fn)
-end
-
-function LibrarySync:batteryReady(bytes_to_process)
-    if bytes_to_process < GiB then
-        return true
-    end
-    local ok, powerd = pcall(function() return Device:getPowerDevice() end)
-    if not ok or not powerd then
-        return true
-    end
-    local read_ok, capacity, charging = pcall(function()
-        return powerd:getCapacity(), powerd:isCharging() or powerd:isCharged()
-    end)
-    if not read_ok or type(capacity) ~= "number" then
-        return true
-    end
-    if not charging and capacity < 70 then
-        return false, _("To transfer several GiB, connect power or wait for at least 70% battery.")
-    end
-    return true
 end
 
 function LibrarySync:keepAwake(enabled)
@@ -289,51 +300,13 @@ function LibrarySync:doSync()
             end
             config.curl_path = curl_path
 
-            local manifest, incoming = self.engine:fetchManifest(config)
-            if not manifest then
-                self.engine:writeStatus("error", nil, incoming)
-                self:finish()
-                self:showMessage(incoming)
-                return
-            end
-            if not self.settings.library_id or self.settings.library_id == "" then
-                self.settings.library_id = manifest.library_id
-                self:saveSettings()
-            end
-            if manifest.total_bytes > config.max_bytes then
-                os.remove(incoming)
-                self.engine:writeStatus("error", nil, "library exceeds configured limit")
-                self:finish()
-                self:showMessage(_("Library exceeds the configured size limit. No files were modified."), 10)
-                return
-            end
-
-            local already = self.engine:estimateAlreadySyncedBytes(manifest)
-            local ready, reason = self:batteryReady(manifest.total_bytes - already)
-            if not ready then
-                os.remove(incoming)
-                self.engine:writeStatus("error", nil, reason)
-                self:finish()
-                self:showMessage(reason, 10)
-                return
-            end
-
-            self.engine.total_files = #manifest.files
-            self.engine.total_bytes = manifest.total_bytes
-            self.engine:writeStatus("ready")
+            local battery_state = readBatterySnapshot()
+            self.engine:writeStatus("fetching-manifest")
             self:closeMessage()
 
-            local initial_lines = {
-                string.format(
-                    _("Syncing %d books. Tap here to cancel safely; you can resume later."),
-                    #manifest.files
-                ),
-            }
-            if manifest.total_bytes > 0 then
-                initial_lines[#initial_lines + 1] = string.format("0.00 / %.2f GiB", manifest.total_bytes / GiB)
-            end
             local progress = SyncProgressMessage:new{
-                text = table.concat(initial_lines, "\n"),
+                width = math.floor(Device.screen:getWidth() * 0.78),
+                text = _("Checking connection and library…"),
             }
             self.message_widget = progress
             UIManager:show(progress)
@@ -344,10 +317,22 @@ function LibrarySync:doSync()
             local wrapped, wrap_err = pcall(function()
                 Trapper:wrap(function()
                     local completed, payload = Trapper:dismissableRunInSubprocess(function()
-                        local success, detail = self.engine:sync(config, manifest, incoming)
-                        if success then
-                            return "OK\n" .. tostring(detail)
+                        local manifest, incoming = self.engine:fetchManifest(config)
+                        if not manifest then
+                            return "ERROR\n" .. tostring(incoming)
                         end
+                        if manifest.total_bytes > config.max_bytes then
+                            os.remove(incoming)
+                            return "ERROR\n" .. _("Library exceeds the configured size limit. No files were modified.")
+                        end
+                        local success, detail = self.engine:sync(config, manifest, incoming, function(bytes_needed)
+                            return checkBatteryForBytes(bytes_needed, battery_state)
+                        end)
+                        if success then
+                            return "OK\n" .. tostring(detail) .. "\n"
+                                .. tostring(manifest.total_bytes) .. "\n" .. tostring(manifest.library_id)
+                        end
+                        os.remove(incoming)
                         return "ERROR\n" .. tostring(detail)
                     end, progress, true)
                     if not completed then
@@ -365,12 +350,21 @@ function LibrarySync:doSync()
                         marker, detail = payload:match("^(%u+)\n(.*)$")
                     end
                     if marker == "OK" then
-                        self.engine.completed_files = self.engine.total_files
-                        self.engine.completed_bytes = self.engine.total_bytes
+                        local count_str, bytes_str, lib_id = detail:match("^([^\n]+)\n([^\n]+)\n([^\n]+)$")
+                        local count_num = tonumber(count_str or detail) or self.engine.total_files
+                        local bytes_num = tonumber(bytes_str) or self.engine.total_bytes
+                        if lib_id and lib_id ~= "" and (not self.settings.library_id or self.settings.library_id == "") then
+                            self.settings.library_id = lib_id
+                            self:saveSettings()
+                        end
+                        self.engine.total_files = count_num
+                        self.engine.total_bytes = bytes_num
+                        self.engine.completed_files = count_num
+                        self.engine.completed_bytes = bytes_num
                         self.engine:writeStatus("complete")
-                        self:showMessage(string.format(_("Sync complete: %s books."), detail), 8)
+                        self:showMessage(string.format(_("Sync complete: %s books."), tostring(count_num)), 8)
                     else
-                        os.remove(incoming)
+                        os.remove(self.engine.manifest_path .. ".incoming")
                         local message = marker == "ERROR" and detail or _("Subprocess failed; retry to resume.")
                         self.engine:writeStatus("error", nil, message)
                         self:showMessage(message, 10)
@@ -380,7 +374,7 @@ function LibrarySync:doSync()
             if not wrapped then
                 self:finish()
                 self:closeMessage()
-                os.remove(incoming)
+                os.remove(self.engine.manifest_path .. ".incoming")
                 self.engine:writeStatus("error", nil, tostring(wrap_err))
                 self:showMessage(_("Error starting sync. Retry to resume."), 10)
             end
@@ -463,22 +457,58 @@ function LibrarySync:testConnection()
             end
             config.curl_path = curl_path
 
-            local manifest, incoming = self.engine:fetchManifest(config)
-            if type(incoming) == "string" and incoming:sub(1, 1) == "/" then
-                os.remove(incoming)
+            self:closeMessage()
+            local probe_widget = SyncProgressMessage:new{
+                text = _("Testing connection to book server…"),
+            }
+            self.message_widget = probe_widget
+            UIManager:show(probe_widget)
+            UIManager:forceRePaint()
+
+            local wrapped, wrap_err = pcall(function()
+                Trapper:wrap(function()
+                    local completed, payload = Trapper:dismissableRunInSubprocess(function()
+                        local manifest, incoming = self.engine:fetchManifest(config)
+                        if type(incoming) == "string" and incoming:sub(1, 1) == "/" then
+                            os.remove(incoming)
+                        end
+                        if not manifest then
+                            return "ERROR\n" .. tostring(incoming)
+                        end
+                        local free = self.engine:diskAvailable()
+                        return "OK\n" .. tostring(#manifest.files) .. "\n"
+                            .. tostring(manifest.total_bytes) .. "\n" .. tostring(free or 0)
+                    end, probe_widget, true)
+                    if not completed then
+                        self.engine:cancelActiveCurl()
+                    end
+                    self:finish()
+                    self:closeMessage()
+                    if not completed then
+                        return
+                    end
+                    local marker, detail = "", ""
+                    if type(payload) == "string" then
+                        marker, detail = payload:match("^(%u+)\n(.*)$")
+                    end
+                    if marker == "OK" then
+                        local count_s, total_s, free_s = detail:match("^([^\n]+)\n([^\n]+)\n([^\n]+)$")
+                        local total_gib = (tonumber(total_s) or 0) / GiB
+                        local free_gib = (tonumber(free_s) or 0) / GiB
+                        self:showMessage(string.format(
+                            _("Connected! Server has %d books (%.2f GiB). Local free space: %.2f GiB."),
+                            tonumber(count_s) or 0, total_gib, free_gib
+                        ), 10)
+                    else
+                        self:showMessage(marker == "ERROR" and detail or _("Subprocess failed; retry to resume."), 10)
+                    end
+                end)
+            end)
+            if not wrapped then
+                self:finish()
+                self:closeMessage()
+                self:showMessage(tostring(wrap_err), 10)
             end
-            local free = self.engine:diskAvailable()
-            self:finish()
-            if not manifest then
-                self:showMessage(incoming, 10)
-                return
-            end
-            local total_gib = manifest.total_bytes / GiB
-            local free_gib = (free or 0) / GiB
-            self:showMessage(string.format(
-                _("Connected! Server has %d books (%.2f GiB). Local free space: %.2f GiB."),
-                #manifest.files, total_gib, free_gib
-            ), 10)
         end)
     end
 

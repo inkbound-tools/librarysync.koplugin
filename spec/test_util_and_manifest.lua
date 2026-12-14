@@ -91,6 +91,44 @@ assert(d1 and #d1 == 64)
 engine.hash_cache = Manifest.loadHashCache(engine.cache_path)
 assert(engine.hash_cache[odd] and engine.hash_cache[odd].hash == d1, "hash cache must roundtrip newline paths")
 
+-- Legacy 4-field FUSE/vfat cache entries must survive inode changes, and .partial must never persist
+local odd_hex = Util.hexEncode(odd)
+local odd_attr = lfs.attributes(odd)
+local expected_sig = tostring(odd_attr.size) .. ":" .. tostring(odd_attr.modification)
+local legacy_line = odd_hex .. "\t" .. expected_sig .. ":999999:21\t" .. d1 .. "\n"
+local partial_path = temp .. "/book.pdf.partial"
+assert(Util.writeFile(partial_path, "PART"))
+assert(Util.writeFile(engine.cache_path, legacy_line .. Util.hexEncode(partial_path) .. "\t4:1700000000\t" .. d1 .. "\n"))
+local sha_called = 0
+local fake_ino = {
+    attributes = function(path)
+        local a = lfs.attributes(path)
+        if a then
+            a.ino = 12345678
+            a.dev = 999
+        end
+        return a
+    end,
+    symlinkattributes = lfs.symlinkattributes,
+}
+local fuse_engine = SyncEngine:new{
+    destination = temp .. "/Library",
+    state_dir = temp .. "/state",
+    lfs = fake_ino,
+    Json = Json,
+}
+local orig_run_tracked = SyncEngine.runTrackedCommand
+fuse_engine.runTrackedCommand = function(self_e, cmd)
+    sha_called = sha_called + 1
+    return orig_run_tracked(self_e, cmd)
+end
+fuse_engine.hash_cache = Manifest.loadHashCache(fuse_engine.cache_path)
+assert(fuse_engine.hash_cache[partial_path] == nil, ".partial cache entries must be ignored")
+assert(fuse_engine.hash_cache[odd] and fuse_engine.hash_cache[odd].signature == expected_sig,
+    "legacy 4-field signature must normalize to size:mtime")
+assert(fuse_engine:fileHash(odd) == d1 and sha_called == 0, "FUSE inode change must still hit cache")
+assert(fuse_engine:fileHash(partial_path) and fuse_engine.hash_cache[partial_path] == nil, ".partial must not cache")
+
 local entries = {
     ["alpha/one.pdf"] = { path = "alpha/one.pdf", size = 4, mtime = 1, sha256 = string.rep("a", 64) },
     ["beta/two.pdf"] = { path = "beta/two.pdf", size = 8, mtime = 2, sha256 = string.rep("b", 64) },

@@ -81,14 +81,19 @@ function M.saveOwnership(manifest_path, by_path, library_id, snapshot_id)
     return true
 end
 
+local function isPartialPath(path)
+    return type(path) == "string" and path:sub(-8) == ".partial"
+end
+
 function M.loadHashCache(cache_path)
     local cache = {}
     local data = Util.readFile(cache_path, 8 * 1024 * 1024) or ""
     for line in data:gmatch("[^\n]+") do
         local path, signature, digest = line:match("^([0-9a-f]+)\t([^\t]+)\t([0-9a-fA-F]+)$")
         local decoded = path and Util.hexDecode(path)
-        if decoded and #digest == 64 then
-            cache[decoded] = { signature = signature, hash = digest:lower() }
+        if decoded and not isPartialPath(decoded) and #digest == 64 then
+            local norm_sig = signature:match("^(%d+:%d+)") or signature
+            cache[decoded] = { signature = norm_sig, hash = digest:lower() }
         end
     end
     return cache
@@ -100,7 +105,9 @@ function M.saveHashCache(cache_path, cache)
     end
     local rows = {}
     for path, item in pairs(cache) do
-        rows[#rows + 1] = Util.hexEncode(path) .. "\t" .. item.signature .. "\t" .. item.hash
+        if not isPartialPath(path) then
+            rows[#rows + 1] = Util.hexEncode(path) .. "\t" .. item.signature .. "\t" .. item.hash
+        end
     end
     local tmp = cache_path .. ".new"
     if Util.writeFile(tmp, table.concat(rows, "\n") .. "\n") and os.rename(tmp, cache_path) then
