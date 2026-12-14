@@ -7,47 +7,36 @@
 
 [![GitHub Sponsors](https://img.shields.io/badge/Sponsor-%E2%9D%A4-ea4aaa?logo=github&style=flat)](https://github.com/sponsors/pierspad) [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-Donate-yellow?logo=buymeacoffee)](https://buymeacoffee.com/pierspad) [![Ko-fi](https://img.shields.io/badge/Ko--fi-Support-ff5e5b?logo=ko-fi)](https://ko-fi.com/pierspad)
 
-One-tap offline folder sync for [KOReader](https://github.com/koreader/koreader) — mirror any folder from your PC, laptop, or NAS onto your e-reader over Wi-Fi or Tailscale without OPDS or Calibre.
+Fast offline folder sync plugin for [KOReader](https://github.com/koreader/koreader) (Kindle, Kobo, Boox) paired with [**librarysync-server**](https://github.com/pierspad/librarysync-server).
+Mirror selected books over Wi-Fi or Tailscale with one tap—no OPDS, Calibre, or USB cable required.
 
-## How it works
+## Quick Start
 
-1. You run a tiny Python script (or Docker container) on the PC/NAS that holds your books. It exposes **only the folder you choose** with a secret access token.
-2. On KOReader, the plugin connects to that PC/NAS IP (LAN at home, or Tailscale anywhere), downloads new/updated books with **parallel HTTP streams**, verifies SHA-256 checksums, and keeps personal files and `.sdr` notes safe.
+1. **Install plugin:** Download `librarysync.koplugin-<version>.zip` from [Releases](https://github.com/pierspad/librarysync.koplugin/releases/latest), unzip it into `koreader/plugins/`, and restart KOReader.
+2. **Get your pairing token from the server** *(the server generates `client.json` and the `lsync://...` code, **NOT** KOReader)*:
+   Open your [**librarysync-server**](https://github.com/pierspad/librarysync-server) Web UI → click **KOReader Pairing** → download `client.json` or copy `lsync://...` (or run `librarysync-server token` on the host).
+3. **Pair & Sync:** Copy `client.json` to `koreader/settings/librarysync/client.json` (or open **Tools → Library Sync → Quick setup** in KOReader and paste `lsync://...`), then tap **Sync library now**.
 
-| Where are you? | Server URL to use | Tailscale plugin needed? |
-| :--- | :--- | :--- |
-| Same home Wi-Fi (LAN) | `http://<PC-LAN-IP>:8093` (e.g. `http://192.168.1.10:8093`) | No |
-| Anywhere over internet | `http://<PC-TAILSCALE-IP>:8093` (`100.x.y.z`) | Optional (`Auto` turns it on only for `100.64.0.0/10` / `*.ts.net`) |
+## What happens to your files?
 
-## Quick Start (3 steps)
+| Action | Result on your e-reader |
+| :--- | :--- |
+| Selected / dragged above the line on server | Synced to your e-reader |
+| Deselected / dragged below the line on server | Removed cleanly on next sync after backing up `.sdr` notes and pruning empty managed folders |
+| Personal files sent via **LocalSend**, USB, or KOReader notebooks | **Never touched or deleted** by sync |
+| Book deleted manually on device | Restored from server on next sync unless deselected on server first |
 
-1. **Expose your folder on PC/NAS** — either use the bundled server (`python3 server/library_server.py start ~/Books`, zero pip packages) or deploy the standalone self-hosted companion app [**librarysync-server**](https://github.com/pierspad/librarysync-server) (Docker/Podman/Python with cover previews, inline preview, e-reader capacity presets, and full library browser):
-   ```sh
-   python3 server/library_server.py start ~/Books
-   ```
-   It prints your **Web GUI URL** (`http://<PC-IP>:8093/`), **LAN/Tailscale URLs**, **Access token**, and a 1-line **`lsync://...` Quick setup code** (optionally pass `--write-client-json client.json`).
-   Open the **Web GUI** (`http://<PC-IP>:8093/`) in any browser to choose which folders or books sync to your e-reader vs stay library-only (no symlink folder needed).
-   *(For manual symlink curation, Docker/GHCR images, and `systemd`, see [**librarysync-server**](https://github.com/pierspad/librarysync-server) or [`server/`](server/).)*
+## Setup with an AI Agent
 
-2. **Install in KOReader:**
-   Download `librarysync.koplugin-<version>.zip` from [Releases](https://github.com/pierspad/librarysync.koplugin/releases/latest), unzip it into `koreader/plugins/`, and restart KOReader.
+Paste this prompt into an AI assistant with access to your computer/e-reader to install and pair the plugin:
 
-3. **Pair & Sync on KOReader:**
-   - Open **Tools → Library Sync → Quick setup (paste code or JSON)** and paste the `lsync://...` code (or `URL|TOKEN`, or JSON, or copy `client.json` to `koreader/settings/librarysync/client.json`).
-   - Tap **Test server connection**, then **Sync library now**.
-   - Adjust **Parallel downloads** (`1–4`, default `4`), size limits, or read **Setup guide** anytime in **Tools → Library Sync**.
-
-## Highlights
-
-- **Fast & freeze-free:** Background subprocess UI (instant tap-to-cancel), pipelined parallel downloads with live `MB/s` speed, `HTTP/1.1` keep-alive, and FUSE/vfat-safe `size:mtime` checksum caching.
-- **Safe by default:** Never deletes personal documents or notebooks; backs up `.sdr` notes to the server before replacing or removing tracked books, and prunes only empty managed folders.
-- **10+ Languages:** English + `de`, `es`, `fr`, `it`, `ja`, `pl`, `pt`, `pt_BR`, `ru`, `zh_CN`.
-
-## Development
-
-```sh
-make ci   # luacheck, LuaJIT unit tests, Python server tests, E2E parallel sync test, i18n check, ZIP build
+```text
+Install librarysync.koplugin from https://github.com/pierspad/librarysync.koplugin/releases/latest into my KOReader device's `koreader/plugins/` directory, then pair it with my librarysync-server instance (obtain `client.json` or the `lsync://...` pairing code from librarysync-server's Web UI "KOReader Pairing" button or `librarysync-server token`, write `koreader/settings/librarysync/client.json`, and verify connection).
 ```
+
+## Advanced Reference
+
+See [`docs/ADVANCED.md`](docs/ADVANCED.md) for LAN vs Tailscale routing, the bundled CLI server vs `librarysync-server`, parallel stream & `.sdr` safety internals, translations, and `make ci`.
 
 ## Contributing
 
