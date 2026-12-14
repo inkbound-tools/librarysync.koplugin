@@ -39,9 +39,13 @@ jobs:
         if: github.ref == 'refs/heads/main'
         shell: bash
         run: |
-          git fetch origin main dev
-          if git merge-base --is-ancestor origin/dev origin/main; then
-            git push origin origin/main:refs/heads/dev
+          if git ls-remote --exit-code --heads origin dev >/dev/null 2>&1; then
+            git fetch origin main dev
+            if git merge-base --is-ancestor origin/dev origin/main; then
+              git push origin origin/main:refs/heads/dev
+            else
+              echo 'dev has additional work; merge main before the next stable promotion.'
+            fi
           else
-            echo 'dev has additional work; merge main before the next stable promotion.'
+            echo 'No dev branch on origin yet; skipping dev fast-forward.'
           fi
