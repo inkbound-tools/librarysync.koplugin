@@ -777,7 +777,7 @@ function SyncEngine:sync(config, manifest, incoming, battery_check_fn)
         ownership_dirty = false
     end
 
-    local concurrency = math.max(1, math.min(4, math.floor(tonumber(config.parallel_downloads) or 2)))
+    local concurrency = math.max(1, math.min(4, math.floor(tonumber(config.parallel_downloads) or 4)))
     if concurrency == 1 or #pending_downloads <= 1 then
         for idx, item in ipairs(pending_downloads) do
             self:writeStatus("downloading", item.entry.path)

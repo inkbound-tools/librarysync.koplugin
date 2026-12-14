@@ -25,8 +25,9 @@ One-tap offline folder sync for [KOReader](https://github.com/koreader/koreader)
    ```sh
    python3 server/library_server.py start ~/Books
    ```
-   It prints your **LAN/Tailscale URLs**, **Access token**, and a 1-line **`lsync://...` Quick setup code** (optionally pass `--write-client-json client.json`).
-   *(For symlink curation of subfolders, Docker, and `systemd`, see [`server/`](server/).)*
+   It prints your **Web GUI URL** (`http://<PC-IP>:8093/`), **LAN/Tailscale URLs**, **Access token**, and a 1-line **`lsync://...` Quick setup code** (optionally pass `--write-client-json client.json`).
+   Open the built-in **Web GUI** (`http://<PC-IP>:8093/`) in any browser to choose which folders or books sync to your e-reader vs stay library-only (no symlink folder needed).
+   *(For manual symlink curation, Docker, and `systemd`, see [`server/`](server/).)*
 
 2. **Install in KOReader:**
    Download `librarysync.koplugin-<version>.zip` from [Releases](https://github.com/pierspad/librarysync.koplugin/releases/latest), unzip it into `koreader/plugins/`, and restart KOReader.
@@ -34,7 +35,7 @@ One-tap offline folder sync for [KOReader](https://github.com/koreader/koreader)
 3. **Pair & Sync on KOReader:**
    - Open **Tools → Library Sync → Quick setup (paste code or JSON)** and paste the `lsync://...` code (or `URL|TOKEN`, or JSON, or copy `client.json` to `koreader/settings/librarysync/client.json`).
    - Tap **Test server connection**, then **Sync library now**.
-   - Adjust **Parallel downloads** (`1–4`, default `2`), size limits, or read **Setup guide** anytime in **Tools → Library Sync**.
+   - Adjust **Parallel downloads** (`1–4`, default `4`), size limits, or read **Setup guide** anytime in **Tools → Library Sync**.
 
 ## Highlights
 

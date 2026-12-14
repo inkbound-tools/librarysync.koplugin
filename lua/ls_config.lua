@@ -139,7 +139,7 @@ function M.load(opts)
         backup_sidecars = true
     end
 
-    local parallel = tonumber(settings.parallel_downloads) or tonumber(file_cfg.parallel_downloads) or 2
+    local parallel = tonumber(settings.parallel_downloads) or tonumber(file_cfg.parallel_downloads) or 4
     parallel = math.max(1, math.min(4, math.floor(parallel)))
 
     return {

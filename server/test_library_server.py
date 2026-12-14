@@ -153,6 +153,140 @@ class LibraryServerTests(unittest.TestCase):
         self.assertEqual(decoded["t"], cfg["token"])
         self.assertEqual(decoded["u"], urls)
         self.assertEqual(build_pairing_code(urls, cfg["token"]), pairing)
+        self.assertIsNone(cfg["selected_paths"])
+
+    def test_json_selected_paths_without_symlinks(self):
+        books = self.root / "JsonLibrary"
+        (books / "Comics").mkdir(parents=True)
+        (books / "SciFi").mkdir()
+        (books / "Comics/Issue 01.pdf").write_bytes(b"comic-1")
+        (books / "SciFi/Dune.epub").write_bytes(b"dune-epub")
+        (books / "StandAlone.epub").write_bytes(b"solo-epub")
+        cfg_path = self.root / "json_cfg/server.json"
+        cfg, _, _ = prepare_quick_start(cfg_path, books, ["127.0.0.1"], 8093, 1, 1)
+        self.assertIsNone(cfg["selected_paths"])
+        lib = Library(cfg, cfg_path)
+
+        all_paths = {item["path"] for item in lib.manifest(force=True)["files"]}
+        self.assertEqual(all_paths, {"Comics/Issue 01.pdf", "SciFi/Dune.epub", "StandAlone.epub"})
+
+        cfg["selected_paths"] = ["*"]
+        star_paths = {item["path"] for item in lib.manifest(force=True)["files"]}
+        self.assertEqual(star_paths, all_paths)
+
+        cfg["selected_paths"] = ["Comics"]
+        self.assertEqual([item["path"] for item in lib.manifest(force=True)["files"]], ["Comics/Issue 01.pdf"])
+
+        cfg["selected_paths"] = ["SciFi/Dune.epub", "StandAlone.epub"]
+        sub_paths = {item["path"] for item in lib.manifest(force=True)["files"]}
+        self.assertEqual(sub_paths, {"SciFi/Dune.epub", "StandAlone.epub"})
+
+        cfg["selected_paths"] = []
+        self.assertEqual(lib.manifest(force=True)["files"], [])
+
+    def test_web_ui_zero_leak_catalog_selection_and_client_config(self):
+        books = self.root / "WebLibrary"
+        (books / "Comics").mkdir(parents=True)
+        (books / "SciFi").mkdir()
+        (books / "Comics/Issue 01.pdf").write_bytes(b"123456")
+        (books / "SciFi/Dune.epub").write_bytes(b"1234567890")
+        cfg_path = self.root / "web_cfg/server.json"
+        cfg, _, pairing = prepare_quick_start(cfg_path, books, ["127.0.0.1"], 0, 1, 1)
+        cfg["max_bytes"] = 12
+        atomic_json(cfg_path, cfg)
+
+        lib = Library(cfg, cfg_path)
+        server = FastHTTPServer(("127.0.0.1", 0), handler(lib))
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        url = f"http://127.0.0.1:{server.server_port}"
+        headers = {"Authorization": "Bearer " + cfg["token"]}
+        try:
+            for ui_path in ("/", "/ui"):
+                with urlopen(url + ui_path) as resp:
+                    self.assertEqual(resp.status, 200)
+                    self.assertEqual(resp.headers.get("Cache-Control"), "no-store")
+                    html = resp.read().decode("utf-8")
+                    self.assertNotIn(cfg["token"], html)
+                    self.assertNotIn(pairing, html)
+                    self.assertNotIn(str(books), html)
+                    self.assertNotIn("Dune.epub", html)
+
+            with self.assertRaises(HTTPError) as err:
+                urlopen(url + "/api/ui/catalog")
+            self.assertEqual(err.exception.code, 401)
+            err.exception.close()
+
+            with urlopen(Request(url + "/api/ui/catalog", headers=headers)) as resp:
+                self.assertEqual(resp.status, 200)
+                cat = json.load(resp)
+            for key in (
+                "ok", "library_dir", "max_bytes", "reserve_bytes", "selection_mode",
+                "selected_all", "selected_paths", "total_selected_files",
+                "total_selected_bytes", "urls", "pairing_code", "items",
+            ):
+                self.assertIn(key, cat)
+            self.assertTrue(cat["ok"])
+            self.assertEqual(cat["selection_mode"], "json")
+            self.assertTrue(cat["selected_all"])
+            self.assertEqual(cat["total_selected_files"], 2)
+            self.assertEqual(cat["total_selected_bytes"], 16)
+
+            for bad_body in (
+                {"selected_paths": ["../escape.pdf"]},
+                {"selected_paths": ["/etc/passwd"]},
+                {"selected_paths": None},  # 16 bytes > max_bytes=12
+            ):
+                req = Request(
+                    url + "/api/ui/selection",
+                    data=json.dumps(bad_body).encode("utf-8"),
+                    headers={**headers, "Content-Type": "application/json"},
+                    method="POST",
+                )
+                with self.assertRaises(HTTPError) as err:
+                    urlopen(req)
+                self.assertEqual(err.exception.code, 400)
+                err.exception.close()
+            # Invalid selection must not modify server.json
+            self.assertIsNone(json.loads(cfg_path.read_text())["selected_paths"])
+
+            req = Request(
+                url + "/api/ui/selection",
+                data=json.dumps({"selected_paths": ["Comics"]}).encode("utf-8"),
+                headers={**headers, "Content-Type": "application/json"},
+                method="POST",
+            )
+            with urlopen(req) as resp:
+                self.assertEqual(resp.status, 200)
+                updated = json.load(resp)
+            self.assertEqual(updated["selected_paths"], ["Comics"])
+            self.assertFalse(updated["selected_all"])
+            self.assertEqual(updated["total_selected_files"], 1)
+            self.assertEqual(updated["total_selected_bytes"], 6)
+            self.assertEqual(json.loads(cfg_path.read_text())["selected_paths"], ["Comics"])
+
+            with urlopen(Request(url + "/v1/manifest", headers=headers)) as resp:
+                manifest = json.load(resp)
+            self.assertEqual([f["path"] for f in manifest["files"]], ["Comics/Issue 01.pdf"])
+
+            with self.assertRaises(HTTPError) as err:
+                urlopen(url + "/api/ui/client-config")
+            self.assertEqual(err.exception.code, 401)
+            err.exception.close()
+
+            with urlopen(Request(url + "/api/ui/client-config", headers=headers)) as resp:
+                self.assertEqual(resp.status, 200)
+                client_cfg = json.load(resp)
+            self.assertEqual(client_cfg["version"], 1)
+            self.assertEqual(client_cfg["library_id"], cfg["library_id"])
+            self.assertEqual(client_cfg["token"], cfg["token"])
+            self.assertEqual(client_cfg["max_bytes"], 12)
+            self.assertEqual(client_cfg["reserve_bytes"], cfg["reserve_bytes"])
+            self.assertTrue(client_cfg["base_urls"])
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
 
 
 if __name__ == "__main__":

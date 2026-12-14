@@ -605,7 +605,7 @@ function LibrarySync:showLastStatus()
     local dest = self.settings.destination or default_dest
     local url = self.settings.server_url or _("not set")
     local mode = self.settings.use_tailscale or "auto"
-    local parallel = tonumber(self.settings.parallel_downloads) or 2
+    local parallel = tonumber(self.settings.parallel_downloads) or 4
     local free = self.engine and self.engine:diskAvailable()
     local free_str = free and string.format("%.2f GiB", free / GiB) or _("unknown")
     local raw = Util.readFile(self.engine.status_path, 4096)
@@ -628,12 +628,12 @@ function LibrarySync:addToMainMenu(menu_items)
     local parallel_items = {}
     for idx, count in ipairs({ 1, 2, 3, 4 }) do
         local label = count == 1 and _("1 (Safe / low RAM)")
-            or (count == 2 and _("2 (Balanced, default)")
-            or (count == 3 and _("3 (Fast)") or _("4 (Maximum)")))
+            or (count == 2 and _("2 (Balanced)")
+            or (count == 3 and _("3 (Fast)") or _("4 (Maximum, default)")))
         parallel_items[idx] = {
             text = label,
             checked_func = function()
-                return (tonumber(self.settings.parallel_downloads) or 2) == count
+                return (tonumber(self.settings.parallel_downloads) or 4) == count
             end,
             callback = function()
                 self.settings.parallel_downloads = count
@@ -742,7 +742,7 @@ function LibrarySync:addToMainMenu(menu_items)
                     },
                     {
                         text_func = function()
-                            local n = tonumber(self.settings.parallel_downloads) or 2
+                            local n = tonumber(self.settings.parallel_downloads) or 4
                             return string.format(_("Parallel downloads: %d"), n)
                         end,
                         sub_item_table = parallel_items,
