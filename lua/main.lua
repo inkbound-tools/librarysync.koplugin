@@ -19,6 +19,34 @@ local Util = require("ls_util")
 
 local GiB = 1024 * 1024 * 1024
 
+local SyncProgressMessage = InfoMessage:extend{}
+
+function SyncProgressMessage:setProgressText(text)
+    if text == self._last_progress_text then
+        return
+    end
+    local horizontal = self[1] and self[1][1] and self[1][1][1] and self[1][1][1][1]
+    local text_widget = horizontal and horizontal[3]
+    if not (text_widget and text_widget.setText) then
+        return
+    end
+    local old_h = text_widget.dimen and text_widget.dimen.h or 0
+    local ok = pcall(text_widget.setText, text_widget, text)
+    if not ok then
+        return
+    end
+    self._last_progress_text = text
+    if horizontal.resetLayout then
+        horizontal:resetLayout()
+    end
+    local new_h = text_widget.dimen and text_widget.dimen.h or 0
+    if new_h ~= old_h then
+        UIManager:setDirty("all", "ui")
+    else
+        UIManager:setDirty(self, "ui", self.movable and self.movable.dimen)
+    end
+end
+
 local LibrarySync = WidgetContainer:extend{
     name = "librarysync",
     is_doc_only = false,
@@ -92,22 +120,44 @@ function LibrarySync:closeMessage()
 end
 
 function LibrarySync:updateProgress(progress)
+    if not self.busy or self.message_widget ~= progress then
+        self.progress_timer = nil
+        return
+    end
     local raw = Util.readFile(self.engine.status_path, 4096) or ""
     local done = tonumber(raw:match("files_completed=(%d+)")) or 0
     local total = tonumber(raw:match("files_total=(%d+)")) or self.engine.total_files or 0
-    local text = string.format(
-        _("Syncing: %d / %d books. Tap here to cancel safely; you can resume later."),
-        done, total
-    )
-    local text_widget = progress and progress[1] and progress[1][1] and progress[1][1][1]
-        and progress[1][1][1][1] and progress[1][1][1][1][3]
-    if text_widget and text_widget.setText then
-        pcall(text_widget.setText, text_widget, text)
-        UIManager:setDirty(progress, "ui")
+    local bytes_done = tonumber(raw:match("bytes_completed=(%d+)")) or 0
+    local bytes_total = tonumber(raw:match("bytes_total=(%d+)")) or self.engine.total_bytes or 0
+    local current_path = raw:match("current_path=([^\n]+)") or ""
+    local current_name = current_path:match("([^/]+)$") or ""
+    if #current_name > 48 then
+        current_name = current_name:sub(1, 45) .. "..."
     end
-    self.progress_timer = UIManager:scheduleIn(2, function()
+    local lines = {
+        string.format(
+            _("Syncing: %d / %d books. Tap here to cancel safely; you can resume later."),
+            done, total
+        ),
+    }
+    local details = {}
+    if bytes_total > 0 then
+        details[#details + 1] = string.format("%.2f / %.2f GiB", bytes_done / GiB, bytes_total / GiB)
+    end
+    if current_name ~= "" then
+        details[#details + 1] = current_name
+    end
+    if #details > 0 then
+        lines[#lines + 1] = table.concat(details, " — ")
+    end
+    if progress and progress.setProgressText then
+        progress:setProgressText(table.concat(lines, "\n"))
+    end
+    local timer_fn = function()
         self:updateProgress(progress)
-    end)
+    end
+    self.progress_timer = timer_fn
+    UIManager:scheduleIn(2, timer_fn)
 end
 
 function LibrarySync:batteryReady(bytes_to_process)
@@ -273,11 +323,17 @@ function LibrarySync:doSync()
             self.engine:writeStatus("ready")
             self:closeMessage()
 
-            local progress = InfoMessage:new{
-                text = string.format(
+            local initial_lines = {
+                string.format(
                     _("Syncing %d books. Tap here to cancel safely; you can resume later."),
                     #manifest.files
                 ),
+            }
+            if manifest.total_bytes > 0 then
+                initial_lines[#initial_lines + 1] = string.format("0.00 / %.2f GiB", manifest.total_bytes / GiB)
+            end
+            local progress = SyncProgressMessage:new{
+                text = table.concat(initial_lines, "\n"),
             }
             self.message_widget = progress
             UIManager:show(progress)
