@@ -48,6 +48,11 @@ local lfs = {
         if out:match("symbolic link") then return { mode = "link" } end
         return { mode = out:match("directory") and "directory" or "file" }
     end,
+    rmdir = function(path)
+        local ok, err = Util.runCommand("rmdir " .. quote(path) .. " 2>/dev/null")
+        if ok then return true end
+        return nil, err
+    end,
 }
 
 local dest, state_dir, client_json = arg[1], arg[2], arg[3]

@@ -34,6 +34,11 @@ local lfs = {
         if out:match("symbolic link") then return { mode = "link" } end
         return { mode = out:match("directory") and "directory" or "file" }
     end,
+    rmdir = function(path)
+        local ok, err = Util.runCommand("rmdir " .. quote(path) .. " 2>/dev/null")
+        if ok then return true end
+        return nil, err
+    end,
 }
 
 -- 1. runCommand exit codes
@@ -158,7 +163,85 @@ assert(loaded and #loaded.files == 2, "ownership journal roundtrip failed")
 Util.writeFile(engine.active_curl_path, "999999\n")
 engine:cancelActiveCurl()
 
--- 7. i18n completeness across all 10 shipped .po catalogues
+-- 7. Empty directory pruning after obsolete file removal
+local prune_dest = temp .. "/PruneLibrary"
+local prune_state = temp .. "/prune_state"
+assert(Util.runCommand("mkdir -p " .. quote(prune_dest .. "/Manga/OldSeries") .. " " .. quote(prune_state)))
+local prune_engine = SyncEngine:new{
+    destination = prune_dest,
+    state_dir = prune_state,
+    lfs = lfs,
+    Json = Json,
+    backup_sidecars = false,
+}
+local vol1_rel = "Manga/OldSeries/vol1.cbz"
+local vol1_full = prune_dest .. "/" .. vol1_rel
+assert(Util.writeFile(vol1_full, "CBZ_VOL1"))
+local vol1_attr = lfs.attributes(vol1_full)
+local vol1_hash = prune_engine:fileHash(vol1_full)
+assert(vol1_attr and vol1_hash)
+assert(Manifest.saveOwnership(prune_engine.manifest_path, {
+    [vol1_rel] = { path = vol1_rel, size = vol1_attr.size, mtime = vol1_attr.modification, sha256 = vol1_hash },
+}, "lib_prune", "snap1"))
+local prune_incoming = prune_state .. "/incoming.json"
+assert(Util.writeFile(prune_incoming, "{}"))
+local ok_prune1, err_prune1 = prune_engine:sync(
+    { reserve_bytes = 0, parallel_downloads = 1 },
+    { library_id = "lib_prune", snapshot_id = "snap2", total_bytes = 0, files = {} },
+    prune_incoming
+)
+assert(ok_prune1, "prune sync 1 failed: " .. tostring(err_prune1))
+assert(lfs.attributes(vol1_full) == nil, "vol1.cbz must be deleted")
+assert(lfs.attributes(prune_dest .. "/Manga/OldSeries") == nil, "empty OldSeries dir must be pruned")
+assert(lfs.attributes(prune_dest .. "/Manga") == nil, "empty Manga parent dir must be pruned")
+assert(lfs.attributes(prune_dest) and lfs.attributes(prune_dest).mode == "directory", "destination root must stay intact")
+
+-- 7b. Unmanaged files, notebooks, and .sdr folders preserve Manga/MixedSeries and Manga
+assert(Util.runCommand("mkdir -p "
+    .. quote(prune_dest .. "/Manga/MixedSeries/vol2.cbz.sdr") .. " "
+    .. quote(prune_dest .. "/Manga/SdrOnly/vol3.cbz.sdr")))
+local mixed_rel = "Manga/MixedSeries/vol2.cbz"
+local mixed_full = prune_dest .. "/" .. mixed_rel
+local sdr_only_rel = "Manga/SdrOnly/vol3.cbz"
+local sdr_only_full = prune_dest .. "/" .. sdr_only_rel
+local unmanaged_book = prune_dest .. "/Manga/MixedSeries/personal_notebook.pdf"
+assert(Util.writeFile(mixed_full, "CBZ_VOL2"))
+assert(Util.writeFile(sdr_only_full, "CBZ_VOL3"))
+assert(Util.writeFile(unmanaged_book, "KEEP_ME"))
+assert(Util.writeFile(prune_dest .. "/Manga/MixedSeries/vol2.cbz.sdr/metadata.cbz.lua", "return {}"))
+assert(Util.writeFile(prune_dest .. "/Manga/SdrOnly/vol3.cbz.sdr/metadata.cbz.lua", "return {}"))
+local mixed_attr = lfs.attributes(mixed_full)
+local mixed_hash = prune_engine:fileHash(mixed_full)
+local sdr_only_attr = lfs.attributes(sdr_only_full)
+local sdr_only_hash = prune_engine:fileHash(sdr_only_full)
+assert(Manifest.saveOwnership(prune_engine.manifest_path, {
+    [mixed_rel] = { path = mixed_rel, size = mixed_attr.size, mtime = mixed_attr.modification, sha256 = mixed_hash },
+    [sdr_only_rel] = { path = sdr_only_rel, size = sdr_only_attr.size, mtime = sdr_only_attr.modification, sha256 = sdr_only_hash },
+}, "lib_prune", "snap2"))
+assert(Util.writeFile(prune_incoming, "{}"))
+local ok_prune2, err_prune2 = prune_engine:sync(
+    { reserve_bytes = 0, parallel_downloads = 1 },
+    { library_id = "lib_prune", snapshot_id = "snap3", total_bytes = 0, files = {} },
+    prune_incoming
+)
+assert(ok_prune2, "prune sync 2 failed: " .. tostring(err_prune2))
+assert(lfs.attributes(mixed_full) == nil, "MixedSeries/vol2.cbz must be deleted")
+assert(lfs.attributes(sdr_only_full) == nil, "SdrOnly/vol3.cbz must be deleted")
+assert(lfs.attributes(unmanaged_book) ~= nil, "unmanaged notebook/book must be preserved")
+assert(lfs.attributes(prune_dest .. "/Manga/MixedSeries/vol2.cbz.sdr/metadata.cbz.lua") ~= nil, ".sdr folder must be preserved")
+assert(lfs.attributes(prune_dest .. "/Manga/MixedSeries").mode == "directory", "MixedSeries dir must be preserved")
+assert(lfs.attributes(prune_dest .. "/Manga/SdrOnly").mode == "directory", "SdrOnly dir must be preserved when .sdr remains")
+assert(lfs.attributes(prune_dest .. "/Manga").mode == "directory", "Manga dir must be preserved when MixedSeries/SdrOnly remain")
+
+-- 7c. Symlink safety: pruneEmptyDirs must never follow or remove symlinked directories
+local outside_dir = temp .. "/OutsideTarget"
+assert(Util.runCommand("mkdir -p " .. quote(outside_dir .. "/Nested")
+    .. " && ln -s " .. quote(outside_dir) .. " " .. quote(prune_dest .. "/Symlinked")))
+assert(prune_engine:pruneEmptyDirs({ "Symlinked/Nested/book.epub", "", nil }) == 0)
+assert(lfs.attributes(outside_dir .. "/Nested").mode == "directory", "symlinked ancestor must not be pruned")
+assert(lfs.symlinkattributes(prune_dest .. "/Symlinked").mode == "link", "symlink itself must not be removed")
+
+-- 8. i18n completeness across all 10 shipped .po catalogues
 local i18n = require("ls_i18n")
 local pot_ids = i18n.ids("./lua/locale/librarysync.pot")
 assert(pot_ids and pot_ids["Library Sync"], "librarysync.pot missing expected keys")

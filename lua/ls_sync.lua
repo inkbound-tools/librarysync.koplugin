@@ -267,6 +267,57 @@ function SyncEngine:safeBookPath(relative, expected_directory)
     return true
 end
 
+local function relativeDepth(rel)
+    local depth = 0
+    for _ in rel:gmatch("/") do
+        depth = depth + 1
+    end
+    return depth
+end
+
+function SyncEngine:pruneEmptyDirs(removed_relatives)
+    if type(removed_relatives) ~= "table" or #removed_relatives == 0 then
+        return 0
+    end
+    if not self.lfs or not self.lfs.rmdir or type(self.destination) ~= "string" or self.destination == "" then
+        return 0
+    end
+
+    local seen = {}
+    local dirs = {}
+    for _, rel in ipairs(removed_relatives) do
+        if type(rel) == "string" and rel ~= "" then
+            local parent = rel:match("^(.*)/[^/]+$")
+            while parent and parent ~= "" do
+                if not seen[parent] then
+                    seen[parent] = true
+                    dirs[#dirs + 1] = parent
+                end
+                parent = parent:match("^(.*)/[^/]+$")
+            end
+        end
+    end
+
+    table.sort(dirs, function(a, b)
+        local da, db = relativeDepth(a), relativeDepth(b)
+        if da ~= db then
+            return da > db
+        end
+        return a < b
+    end)
+
+    local pruned = 0
+    for _, rel_dir in ipairs(dirs) do
+        if rel_dir ~= "" and self:safeBookPath(rel_dir, true) then
+            local full_dir = self.destination .. "/" .. rel_dir
+            if self.lfs.rmdir(full_dir) then
+                pruned = pruned + 1
+            end
+        end
+    end
+    return pruned
+end
+
 function SyncEngine:expectedTargetMatches(path, expected)
     if not self:safeBookPath(path:sub(#self.destination + 2), false) then
         return false
@@ -804,6 +855,7 @@ function SyncEngine:sync(config, manifest, incoming, battery_check_fn)
         ownership_dirty = false
     end
 
+    local removed_relatives = {}
     for idx, candidate in ipairs(to_remove) do
         if not self:expectedTargetMatches(candidate.path, candidate.expected) then
             return false, _("Obsolete file changed during sync; preserved.")
@@ -811,12 +863,14 @@ function SyncEngine:sync(config, manifest, incoming, battery_check_fn)
         if not os.remove(candidate.path) then
             return false, _("Unable to remove obsolete file; sync paused.")
         end
+        removed_relatives[#removed_relatives + 1] = candidate.relative
         owned_by_path[candidate.relative] = nil
         if not Manifest.saveOwnership(self.manifest_path, owned_by_path, manifest.library_id, manifest.snapshot_id) then
             return false, _("Obsolete file removed but ownership journal update failed; retry.")
         end
         ownership_dirty = false
     end
+    self:pruneEmptyDirs(removed_relatives)
 
     if ownership_dirty then
         if not Manifest.saveOwnership(self.manifest_path, owned_by_path, manifest.library_id, manifest.snapshot_id) then

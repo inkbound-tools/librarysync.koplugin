@@ -40,7 +40,7 @@ One-tap offline folder sync for [KOReader](https://github.com/koreader/koreader)
 ## Highlights
 
 - **Fast & freeze-free:** Background subprocess UI (instant tap-to-cancel), pipelined parallel downloads with live `MB/s` speed, `HTTP/1.1` keep-alive, and FUSE/vfat-safe `size:mtime` checksum caching.
-- **Safe by default:** Never deletes personal documents or notebooks; backs up `.sdr` notes to the server before replacing or removing tracked books.
+- **Safe by default:** Never deletes personal documents or notebooks; backs up `.sdr` notes to the server before replacing or removing tracked books, and prunes only empty managed folders.
 - **10+ Languages:** English + `de`, `es`, `fr`, `it`, `ja`, `pl`, `pt`, `pt_BR`, `ru`, `zh_CN`.
 
 ## Development
