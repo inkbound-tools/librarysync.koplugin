@@ -11,7 +11,7 @@ local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local NetworkMgr = require("ui/network/manager")
 local Json = require("json")
 local lfs = require("libs/libkoreader-lfs")
-local _ = require("gettext")
+local _ = require("ls_i18n")
 
 local Config = require("ls_config")
 local SyncEngine = require("ls_sync")
@@ -380,13 +380,83 @@ function LibrarySync:promptTextSetting(title, key, current, hint)
     dialog:onShowKeyboard()
 end
 
-function LibrarySync:showLastStatus()
-    local raw = Util.readFile(self.engine.status_path, 4096)
-    if not raw or raw == "" then
-        self:showMessage(_("No sync has been run yet."), 6)
+function LibrarySync:testConnection()
+    if self.busy then
         return
     end
-    self:showMessage(raw, 12)
+    self.busy = true
+    self.wifi_was_on = NetworkMgr:isWifiOn()
+
+    local config, config_err = self:loadResolvedConfig()
+    if not config then
+        self.busy = false
+        self:showMessage(config_err, 8)
+        return
+    end
+    self.engine = self:buildEngine(config)
+    self:showMessage(_("Testing connection to book server…"), 0)
+
+    local function afterWifi()
+        self:ensureTailscale(config, function()
+            local curl_path, curl_err = self.engine:curlConfig(config.token)
+            config.token = nil
+            if not curl_path then
+                self:finish()
+                self:showMessage(curl_err, 8)
+                return
+            end
+            config.curl_path = curl_path
+
+            local manifest, incoming = self.engine:fetchManifest(config)
+            if type(incoming) == "string" and incoming:sub(1, 1) == "/" then
+                os.remove(incoming)
+            end
+            local free = self.engine:diskAvailable()
+            self:finish()
+            if not manifest then
+                self:showMessage(incoming, 10)
+                return
+            end
+            local total_gib = manifest.total_bytes / GiB
+            local free_gib = (free or 0) / GiB
+            self:showMessage(string.format(
+                _("Connected! Server has %d books (%.2f GiB). Local free space: %.2f GiB."),
+                #manifest.files, total_gib, free_gib
+            ), 10)
+        end)
+    end
+
+    if NetworkMgr:isConnected() then
+        afterWifi()
+    else
+        local result = NetworkMgr:turnOnWifiAndWaitForConnection(afterWifi)
+        if result == false then
+            self:finish()
+            self:showMessage(_("Unable to connect Wi-Fi."), 8)
+        end
+    end
+end
+
+function LibrarySync:showLastStatus()
+    local default_dest = Config.defaultDestination(Device.home_dir, DataStorage:getDataDir())
+    local dest = self.settings.destination or default_dest
+    local url = self.settings.server_url or _("not set")
+    local mode = self.settings.use_tailscale or "auto"
+    local free = self.engine and self.engine:diskAvailable()
+    local free_str = free and string.format("%.2f GiB", free / GiB) or _("unknown")
+    local raw = Util.readFile(self.engine.status_path, 4096)
+    local state_str = _("No sync has been run yet.")
+    if raw and raw ~= "" then
+        local st = raw:match("state=([^\n]+)") or "?"
+        local done = raw:match("files_completed=(%d+)") or "0"
+        local total = raw:match("files_total=(%d+)") or "0"
+        local upd = raw:match("updated=([^\n]+)") or ""
+        state_str = string.format("%s (%s/%s) · %s", st, done, total, upd)
+    end
+    self:showMessage(string.format(
+        _("Server: %s\nDestination: %s\nTailscale: %s\nFree space: %s\nLast sync: %s"),
+        url, dest, mode, free_str, state_str
+    ), 12)
 end
 
 function LibrarySync:addToMainMenu(menu_items)
@@ -402,7 +472,13 @@ function LibrarySync:addToMainMenu(menu_items)
                 end,
             },
             {
-                text = _("Last sync status"),
+                text = _("Test server connection"),
+                callback = function()
+                    self:testConnection()
+                end,
+            },
+            {
+                text = _("Library info & status"),
                 callback = function()
                     self:showLastStatus()
                 end,

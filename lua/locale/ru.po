@@ -1,0 +1,312 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Library Sync for KOReader v0.1.0\n"
+"PO-Revision-Date: 2026-12-14 01:48+0100\n"
+"Last-Translator: pierspad\n"
+"Language-Team: ru\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Invalid client.json configuration."
+msgstr "Некорректная конфигурация client.json."
+
+msgid "Server URL not configured. Open Tools -> Library Sync -> Settings."
+msgstr "URL сервера не настроен. Откройте Инструменты -> Library Sync -> Настройки."
+
+msgid "Invalid server URL in configuration."
+msgstr "Некорректный URL сервера в конфигурации."
+
+msgid "Access token not configured. Open Tools -> Library Sync -> Settings."
+msgstr "Токен доступа не настроен. Откройте Инструменты -> Library Sync -> Настройки."
+
+msgid "Invalid access token in configuration."
+msgstr "Некорректный токен доступа в конфигурации."
+
+msgid "Invalid library_id in configuration."
+msgstr "Некорректный library_id в конфигурации."
+
+msgid "Invalid destination folder."
+msgstr "Некорректная папка назначения."
+
+msgid "Configured size limits are out of allowed bounds."
+msgstr "Настроенные ограничения размера выходят за допустимые пределы."
+
+msgid "Unable to read server manifest."
+msgstr "Не удалось прочитать манифест сервера."
+
+msgid "Server manifest is invalid or incomplete."
+msgstr "Манифест сервера повреждён или неполон."
+
+msgid "Server returned a different library than the configured one."
+msgstr "Сервер вернул другую библиотеку вместо настроенной."
+
+msgid "Server returned an empty library; no local files will be removed."
+msgstr "Сервер вернул пустую библиотеку; локальные файлы не будут удалены."
+
+msgid "Safety limits returned by server exceed local limits."
+msgstr "Лимиты безопасности сервера превышают локальные ограничения."
+
+msgid "Manifest contains an invalid file path or entry."
+msgstr "Манифест содержит недопустимый путь или запись файла."
+
+msgid "Manifest contains case-colliding file paths."
+msgstr "Манифест содержит пути, различающиеся только регистром символов."
+
+msgid "Library exceeds configured safety limit."
+msgstr "Библиотека превышает настроенный лимит безопасности."
+
+msgid "Manifest declared total size does not match file sizes."
+msgstr "Заявленный в манифесте размер не совпадает с суммой размеров файлов."
+
+msgid "Unable to prepare secure connection config."
+msgstr "Не удалось подготовить безопасную конфигурацию подключения."
+
+msgid "Book server unreachable or request unauthorized."
+msgstr "Сервер книг недоступен или запрос не авторизован."
+
+msgid "Sidecar notes backup failed; no files will be removed."
+msgstr "Ошибка резервного копирования заметок .sdr; файлы не будут удалены."
+
+msgid "Invalid sidecar list; no files will be removed."
+msgstr "Недопустимый список заметок; файлы не будут удалены."
+
+msgid "A sidecar folder contains unsafe characters; no files will be removed."
+msgstr "Папка заметок содержит небезопасные символы; файлы не будут удалены."
+
+msgid "Unable to prepare sidecar backup."
+msgstr "Не удалось подготовить резервную копию заметок."
+
+msgid "Sidecar archive creation failed; no files will be removed."
+msgstr "Не удалось создать архив заметок; файлы не будут удалены."
+
+msgid "Sidecar backup exceeds 64 MiB; no files will be removed."
+msgstr "Резервная копия заметок превышает 64 МиБ; файлы не будут удалены."
+
+msgid "Sidecar backup upload failed; no files will be removed."
+msgstr "Не удалось загрузить резервную копию заметок; файлы не будут удалены."
+
+msgid "Server did not confirm sidecar backup; no files will be removed."
+msgstr "Сервер не подтвердил резервную копию заметок; файлы не будут удалены."
+
+msgid "Unsafe library path; no file overwritten."
+msgstr "Небезопасный путь библиотеки; файлы не перезаписаны."
+
+msgid "Unable to create library subfolder."
+msgstr "Не удалось создать подпапку библиотеки."
+
+msgid "Local file changed during transfer."
+msgstr "Локальный файл изменился во время передачи."
+
+msgid "Unable to finalize downloaded file."
+msgstr "Не удалось завершить сохранение загруженного файла."
+
+msgid "Download interrupted for: "
+msgstr "Загрузка прервана для: "
+
+msgid "Size mismatch for: "
+msgstr "Несовпадение размера для: "
+
+msgid "SHA-256 verification failed for: "
+msgstr "Ошибка проверки SHA-256 для: "
+
+msgid "Local file changed during transfer: "
+msgstr "Локальный файл изменён во время передачи: "
+
+msgid "Unable to finalize downloaded file: "
+msgstr "Не удалось завершить сохранение файла: "
+
+msgid "Server returned a different library; aborted for safety."
+msgstr "Сервер вернул другую библиотеку; прервано ради безопасности."
+
+msgid "Destination folder contains a symlink or unsafe path."
+msgstr "Папка назначения содержит символическую ссылку или небезопасный путь."
+
+msgid "Unsafe library path: "
+msgstr "Небезопасный путь библиотеки: "
+
+#, lua-format
+msgid "Existing file modified locally: %s. Not overwritten."
+msgstr "Существующий файл изменён локально: %s. Не перезаписан."
+
+msgid "Unsafe obsolete path; no files removed."
+msgstr "Небезопасный устаревший путь; файлы не удалены."
+
+msgid "Unable to check available storage space."
+msgstr "Не удалось проверить свободное место на диске."
+
+msgid "Insufficient free space to respect the configured safety reserve."
+msgstr "Недостаточно свободного места для соблюдения резерва безопасности."
+
+msgid "Destination folder unavailable."
+msgstr "Папка назначения недоступна."
+
+msgid "Destination folder is unsafe."
+msgstr "Папка назначения небезопасна."
+
+msgid "Sidecar path contains a symlink."
+msgstr "Путь заметок содержит символическую ссылку."
+
+msgid "Failed to copy local sidecar notes for: "
+msgstr "Не удалось скопировать локальные заметки для: "
+
+msgid "Local file candidate is a symlink."
+msgstr "Локальный файл-кандидат является символической ссылкой."
+
+msgid "Unmanaged temporary file already exists for: "
+msgstr "Уже существует неуправляемый временный файл для: "
+
+msgid "Local copy failed for: "
+msgstr "Ошибка локального копирования для: "
+
+msgid "Local copy verification failed for: "
+msgstr "Ошибка проверки локальной копии для: "
+
+msgid "Local file changed during sync."
+msgstr "Локальный файл изменился во время синхронизации."
+
+msgid "Unable to finalize local copy."
+msgstr "Не удалось завершить локальное копирование."
+
+msgid "Unable to record verified file; retry to resume."
+msgstr "Не удалось записать проверенный файл; повторите для продолжения."
+
+msgid "Obsolete file changed during sync; preserved."
+msgstr "Устаревший файл изменился во время синхронизации; сохранён."
+
+msgid "Unable to remove obsolete file; sync paused."
+msgstr "Не удалось удалить устаревший файл; синхронизация приостановлена."
+
+msgid "Obsolete file removed but ownership journal update failed; retry."
+msgstr "Устаревший файл удалён, но журнал не обновлён; повторите."
+
+msgid "Sync library now"
+msgstr "Синхронизировать библиотеку"
+
+#, lua-format
+msgid "Syncing: %d / %d books. Tap here to cancel safely; you can resume later."
+msgstr "Синхронизация: %d / %d книг. Нажмите для отмены; можно возобновить позже."
+
+#, lua-format
+msgid "To transfer several GiB, connect power or wait for at least 70% battery."
+msgstr "Для передачи нескольких ГиБ подключите питание или дождитесь 70% заряда."
+
+msgid "Tailscale plugin is not installed in KOReader."
+msgstr "Плагин Tailscale не установлен в KOReader."
+
+msgid "Connecting Tailscale to reach your library…"
+msgstr "Подключение Tailscale к вашей библиотеке…"
+
+msgid "Tailscale did not connect. Check Tailscale login on this device."
+msgstr "Tailscale не подключился. Проверьте вход в Tailscale на устройстве."
+
+msgid "Checking connection and library…"
+msgstr "Проверка подключения и библиотеки…"
+
+msgid "Library exceeds the configured size limit. No files were modified."
+msgstr "Библиотека превышает заданный лимит. Файлы не изменены."
+
+#, lua-format
+msgid "Syncing %d books. Tap here to cancel safely; you can resume later."
+msgstr "Синхронизация %d книг. Нажмите для отмены; можно возобновить позже."
+
+msgid "Sync cancelled. Verified files are preserved; you can resume later."
+msgstr "Синхронизация отменена. Проверенные файлы сохранены; можно возобновить позже."
+
+#, lua-format
+msgid "Sync complete: %s books."
+msgstr "Синхронизация завершена: %s книг."
+
+msgid "Subprocess failed; retry to resume."
+msgstr "Сбой подпроцесса; повторите для продолжения."
+
+msgid "Error starting sync. Retry to resume."
+msgstr "Ошибка запуска синхронизации. Повторите для продолжения."
+
+msgid "Unable to connect Wi-Fi."
+msgstr "Не удалось подключиться к Wi-Fi."
+
+msgid "Cancel"
+msgstr "Отмена"
+
+msgid "Save"
+msgstr "Сохранить"
+
+msgid "Setting saved."
+msgstr "Настройка сохранена."
+
+msgid "Testing connection to book server…"
+msgstr "Проверка подключения к серверу книг…"
+
+#, lua-format
+msgid "Connected! Server has %d books (%.2f GiB). Local free space: %.2f GiB."
+msgstr "Подключено! На сервере %d книг (%.2f ГиБ). Свободно локально: %.2f ГиБ."
+
+msgid "not set"
+msgstr "не задано"
+
+msgid "unknown"
+msgstr "неизвестно"
+
+msgid "No sync has been run yet."
+msgstr "Синхронизация ещё не запускалась."
+
+#, lua-format
+msgid "Server: %s\nDestination: %s\nTailscale: %s\nFree space: %s\nLast sync: %s"
+msgstr "Сервер: %s\nПапка: %s\nTailscale: %s\nСвободно: %s\nПоследняя синхр.: %s"
+
+msgid "Library Sync"
+msgstr "Library Sync"
+
+msgid "Test server connection"
+msgstr "Проверить подключение к серверу"
+
+msgid "Library info & status"
+msgstr "Сведения и статус библиотеки"
+
+msgid "Settings"
+msgstr "Настройки"
+
+#, lua-format
+msgid "Server URL: %s"
+msgstr "URL сервера: %s"
+
+msgid "Server URL"
+msgstr "URL сервера"
+
+#, lua-format
+msgid "Access token: %s"
+msgstr "Токен доступа: %s"
+
+msgid "configured"
+msgstr "настроен"
+
+msgid "Access token"
+msgstr "Токен доступа"
+
+#, lua-format
+msgid "Destination: %s"
+msgstr "Папка назначения: %s"
+
+msgid "Destination folder"
+msgstr "Папка назначения"
+
+#, lua-format
+msgid "Tailscale mode: %s"
+msgstr "Режим Tailscale: %s"
+
+msgid "Auto (Tailscale URLs only)"
+msgstr "Авто (только URL Tailscale)"
+
+msgid "Always"
+msgstr "Всегда"
+
+msgid "Never"
+msgstr "Никогда"
+
+msgid "Backup .sdr notes before replacing or removing"
+msgstr "Сохранять заметки .sdr перед заменой или удалением"
+
+msgid "Mirror a curated folder from your book server onto KOReader with SHA-256 verification and sidecar backup."
+msgstr "Синхронизирует выбранную папку с вашего книжного сервера в KOReader с проверкой SHA-256 и копией заметок."

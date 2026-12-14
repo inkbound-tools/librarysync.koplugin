@@ -1,6 +1,6 @@
 local Util = require("ls_util")
 local Manifest = require("ls_manifest")
-local _ = require("gettext")
+local _ = require("ls_i18n")
 
 local SyncEngine = {}
 SyncEngine.__index = SyncEngine

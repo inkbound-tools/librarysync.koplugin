@@ -1,0 +1,312 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Library Sync for KOReader v0.1.0\n"
+"PO-Revision-Date: 2026-12-14 01:48+0100\n"
+"Last-Translator: pierspad\n"
+"Language-Team: it\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Invalid client.json configuration."
+msgstr "Configurazione client.json non valida."
+
+msgid "Server URL not configured. Open Tools -> Library Sync -> Settings."
+msgstr "URL server non configurato. Apri Strumenti -> Sincronizza Biblioteca -> Impostazioni."
+
+msgid "Invalid server URL in configuration."
+msgstr "URL server non valido nella configurazione."
+
+msgid "Access token not configured. Open Tools -> Library Sync -> Settings."
+msgstr "Token di accesso non configurato. Apri Strumenti -> Sincronizza Biblioteca -> Impostazioni."
+
+msgid "Invalid access token in configuration."
+msgstr "Token di accesso non valido nella configurazione."
+
+msgid "Invalid library_id in configuration."
+msgstr "library_id non valido nella configurazione."
+
+msgid "Invalid destination folder."
+msgstr "Cartella di destinazione non valida."
+
+msgid "Configured size limits are out of allowed bounds."
+msgstr "I limiti di dimensione configurati sono fuori dall'intervallo consentito."
+
+msgid "Unable to read server manifest."
+msgstr "Impossibile leggere il manifest del server."
+
+msgid "Server manifest is invalid or incomplete."
+msgstr "Il manifest del server non è valido o è incompleto."
+
+msgid "Server returned a different library than the configured one."
+msgstr "Il server ha restituito una biblioteca diversa da quella configurata."
+
+msgid "Server returned an empty library; no local files will be removed."
+msgstr "Il server ha restituito una biblioteca vuota; nessun file locale verrà rimosso."
+
+msgid "Safety limits returned by server exceed local limits."
+msgstr "I limiti di sicurezza ricevuti dal server superano quelli locali."
+
+msgid "Manifest contains an invalid file path or entry."
+msgstr "Il manifest contiene un percorso o una voce non valida."
+
+msgid "Manifest contains case-colliding file paths."
+msgstr "Il manifest contiene percorsi che differiscono solo per maiuscole/minuscole."
+
+msgid "Library exceeds configured safety limit."
+msgstr "La biblioteca supera il limite di sicurezza configurato."
+
+msgid "Manifest declared total size does not match file sizes."
+msgstr "La dimensione totale dichiarata dal manifest non corrisponde ai file."
+
+msgid "Unable to prepare secure connection config."
+msgstr "Impossibile preparare la configurazione sicura della connessione."
+
+msgid "Book server unreachable or request unauthorized."
+msgstr "Server libri non raggiungibile o richiesta non autorizzata."
+
+msgid "Sidecar notes backup failed; no files will be removed."
+msgstr "Backup delle note .sdr non riuscito; nessun file verrà rimosso."
+
+msgid "Invalid sidecar list; no files will be removed."
+msgstr "Elenco delle note non valido; nessun file verrà rimosso."
+
+msgid "A sidecar folder contains unsafe characters; no files will be removed."
+msgstr "Una cartella delle note contiene caratteri non sicuri; nessun file verrà rimosso."
+
+msgid "Unable to prepare sidecar backup."
+msgstr "Impossibile preparare il backup delle note."
+
+msgid "Sidecar archive creation failed; no files will be removed."
+msgstr "Creazione archivio note non riuscita; nessun file verrà rimosso."
+
+msgid "Sidecar backup exceeds 64 MiB; no files will be removed."
+msgstr "Il backup delle note supera 64 MiB; nessun file verrà rimosso."
+
+msgid "Sidecar backup upload failed; no files will be removed."
+msgstr "Caricamento backup note fallito; nessun file verrà rimosso."
+
+msgid "Server did not confirm sidecar backup; no files will be removed."
+msgstr "Il server non ha confermato il backup delle note; nessun file verrà rimosso."
+
+msgid "Unsafe library path; no file overwritten."
+msgstr "Percorso della biblioteca non sicuro; nessun file sovrascritto."
+
+msgid "Unable to create library subfolder."
+msgstr "Impossibile creare una sottocartella della biblioteca."
+
+msgid "Local file changed during transfer."
+msgstr "Il file locale è cambiato durante il trasferimento."
+
+msgid "Unable to finalize downloaded file."
+msgstr "Impossibile completare il salvataggio del file scaricato."
+
+msgid "Download interrupted for: "
+msgstr "Download interrotto per: "
+
+msgid "Size mismatch for: "
+msgstr "Dimensione non corrispondente per: "
+
+msgid "SHA-256 verification failed for: "
+msgstr "Verifica SHA-256 fallita per: "
+
+msgid "Local file changed during transfer: "
+msgstr "File locale cambiato durante il trasferimento: "
+
+msgid "Unable to finalize downloaded file: "
+msgstr "Impossibile completare il salvataggio di: "
+
+msgid "Server returned a different library; aborted for safety."
+msgstr "Il server ha restituito una biblioteca diversa; interrotto per sicurezza."
+
+msgid "Destination folder contains a symlink or unsafe path."
+msgstr "La cartella di destinazione contiene un collegamento simbolico o un percorso non sicuro."
+
+msgid "Unsafe library path: "
+msgstr "Percorso della biblioteca non sicuro: "
+
+#, lua-format
+msgid "Existing file modified locally: %s. Not overwritten."
+msgstr "File già presente modificato localmente: %s. Non sovrascritto."
+
+msgid "Unsafe obsolete path; no files removed."
+msgstr "Percorso obsoleto non sicuro; nessun file rimosso."
+
+msgid "Unable to check available storage space."
+msgstr "Impossibile verificare lo spazio libero disponibile."
+
+msgid "Insufficient free space to respect the configured safety reserve."
+msgstr "Spazio libero insufficiente per rispettare il margine di sicurezza configurato."
+
+msgid "Destination folder unavailable."
+msgstr "Cartella di destinazione non disponibile."
+
+msgid "Destination folder is unsafe."
+msgstr "La cartella di destinazione non è sicura."
+
+msgid "Sidecar path contains a symlink."
+msgstr "Il percorso delle note contiene un collegamento simbolico."
+
+msgid "Failed to copy local sidecar notes for: "
+msgstr "Impossibile copiare le note locali per: "
+
+msgid "Local file candidate is a symlink."
+msgstr "Il file locale candidato è un collegamento simbolico."
+
+msgid "Unmanaged temporary file already exists for: "
+msgstr "Esiste già un file temporaneo non gestito per: "
+
+msgid "Local copy failed for: "
+msgstr "Copia locale fallita per: "
+
+msgid "Local copy verification failed for: "
+msgstr "Verifica della copia locale fallita per: "
+
+msgid "Local file changed during sync."
+msgstr "Il file locale è cambiato durante la sincronizzazione."
+
+msgid "Unable to finalize local copy."
+msgstr "Impossibile completare la copia locale."
+
+msgid "Unable to record verified file; retry to resume."
+msgstr "Impossibile registrare il file verificato; riprova per riprendere."
+
+msgid "Obsolete file changed during sync; preserved."
+msgstr "Un file obsoleto è cambiato durante la sincronizzazione; conservato."
+
+msgid "Unable to remove obsolete file; sync paused."
+msgstr "Impossibile rimuovere un file obsoleto; sincronizzazione sospesa."
+
+msgid "Obsolete file removed but ownership journal update failed; retry."
+msgstr "File obsoleto rimosso ma registro di proprietà non aggiornato; riprova."
+
+msgid "Sync library now"
+msgstr "Sincronizza biblioteca ora"
+
+#, lua-format
+msgid "Syncing: %d / %d books. Tap here to cancel safely; you can resume later."
+msgstr "Sincronizzazione: %d / %d libri. Tocca qui per annullare in sicurezza; puoi riprendere più tardi."
+
+#, lua-format
+msgid "To transfer several GiB, connect power or wait for at least 70% battery."
+msgstr "Per trasferire diversi GiB, collega alla corrente o attendi almeno il 70% di batteria."
+
+msgid "Tailscale plugin is not installed in KOReader."
+msgstr "Il plugin Tailscale non è installato in KOReader."
+
+msgid "Connecting Tailscale to reach your library…"
+msgstr "Connessione a Tailscale per raggiungere la biblioteca…"
+
+msgid "Tailscale did not connect. Check Tailscale login on this device."
+msgstr "Tailscale non si è connesso. Controlla l'accesso Tailscale su questo dispositivo."
+
+msgid "Checking connection and library…"
+msgstr "Controllo connessione e biblioteca…"
+
+msgid "Library exceeds the configured size limit. No files were modified."
+msgstr "La biblioteca supera il limite configurato. Nessun file è stato modificato."
+
+#, lua-format
+msgid "Syncing %d books. Tap here to cancel safely; you can resume later."
+msgstr "Sincronizzo %d libri. Tocca qui per annullare in sicurezza; puoi riprendere più tardi."
+
+msgid "Sync cancelled. Verified files are preserved; you can resume later."
+msgstr "Sincronizzazione annullata. I file verificati sono conservati; puoi riprendere più tardi."
+
+#, lua-format
+msgid "Sync complete: %s books."
+msgstr "Sincronizzazione completata: %s libri."
+
+msgid "Subprocess failed; retry to resume."
+msgstr "Processo secondario fallito; riprova per riprendere."
+
+msgid "Error starting sync. Retry to resume."
+msgstr "Errore nell'avvio della sincronizzazione. Riprova per riprendere."
+
+msgid "Unable to connect Wi-Fi."
+msgstr "Impossibile connettere il Wi-Fi."
+
+msgid "Cancel"
+msgstr "Annulla"
+
+msgid "Save"
+msgstr "Salva"
+
+msgid "Setting saved."
+msgstr "Impostazione salvata."
+
+msgid "Testing connection to book server…"
+msgstr "Verifica connessione al server libri…"
+
+#, lua-format
+msgid "Connected! Server has %d books (%.2f GiB). Local free space: %.2f GiB."
+msgstr "Connesso! Il server ha %d libri (%.2f GiB). Spazio libero locale: %.2f GiB."
+
+msgid "not set"
+msgstr "non impostato"
+
+msgid "unknown"
+msgstr "sconosciuto"
+
+msgid "No sync has been run yet."
+msgstr "Nessuna sincronizzazione eseguita finora."
+
+#, lua-format
+msgid "Server: %s\nDestination: %s\nTailscale: %s\nFree space: %s\nLast sync: %s"
+msgstr "Server: %s\nDestinazione: %s\nTailscale: %s\nSpazio libero: %s\nUltima sincronizzazione: %s"
+
+msgid "Library Sync"
+msgstr "Sincronizza Biblioteca"
+
+msgid "Test server connection"
+msgstr "Testa connessione server"
+
+msgid "Library info & status"
+msgstr "Info e stato biblioteca"
+
+msgid "Settings"
+msgstr "Impostazioni"
+
+#, lua-format
+msgid "Server URL: %s"
+msgstr "URL server: %s"
+
+msgid "Server URL"
+msgstr "URL server"
+
+#, lua-format
+msgid "Access token: %s"
+msgstr "Token di accesso: %s"
+
+msgid "configured"
+msgstr "configurato"
+
+msgid "Access token"
+msgstr "Token di accesso"
+
+#, lua-format
+msgid "Destination: %s"
+msgstr "Destinazione: %s"
+
+msgid "Destination folder"
+msgstr "Cartella di destinazione"
+
+#, lua-format
+msgid "Tailscale mode: %s"
+msgstr "Modalità Tailscale: %s"
+
+msgid "Auto (Tailscale URLs only)"
+msgstr "Auto (solo URL Tailscale)"
+
+msgid "Always"
+msgstr "Sempre"
+
+msgid "Never"
+msgstr "Mai"
+
+msgid "Backup .sdr notes before replacing or removing"
+msgstr "Backup note .sdr prima di sostituire o rimuovere"
+
+msgid "Mirror a curated folder from your book server onto KOReader with SHA-256 verification and sidecar backup."
+msgstr "Sincronizza una cartella dal tuo server libri su KOReader con verifica SHA-256 e backup delle note."

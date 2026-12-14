@@ -1,79 +1,53 @@
-# Library Sync (`librarysync.koplugin`)
+# Library Sync for KOReader
 
-One-tap offline folder sync for **KOReader** (Kindle, Kobo, PocketBook, Boox, Linux) paired with a zero-dependency Python book server.
+[![Release](https://img.shields.io/github/v/release/pierspad/librarysync.koplugin)](https://github.com/pierspad/librarysync.koplugin/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/pierspad/librarysync.koplugin/ci.yaml?label=CI)](https://github.com/pierspad/librarysync.koplugin/actions/workflows/ci.yaml)
+[![KOReader](https://img.shields.io/badge/KOReader-Plugin-2ea44f)](https://github.com/koreader/koreader)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Instead of browsing OPDS feeds and downloading books one by one, you keep your full library organized on your server, maintain a lightweight **Selected** folder (using symlinks so nothing is duplicated), and tap **Tools → Library Sync → Sync library now** in KOReader to mirror those books onto your e-reader.
+[![GitHub Sponsors](https://img.shields.io/badge/Sponsor-%E2%9D%A4-ea4aaa?logo=github&style=flat)](https://github.com/sponsors/pierspad) [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-Donate-yellow?logo=buymeacoffee)](https://buymeacoffee.com/pierspad) [![Ko-fi](https://img.shields.io/badge/Ko--fi-Support-ff5e5b?logo=ko-fi)](https://ko-fi.com/pierspad)
 
-> **Status:** `v0.1.0` (alpha). Core sync engine, SHA-256 verification, Range resume, and sidecar `.sdr` backup are tested end-to-end under LuaJIT 2.1.
-
----
+One-tap offline folder sync for [KOReader](https://github.com/koreader/koreader) — mirror a curated folder from your own server without OPDS feeds or Calibre.
 
 ## Features
 
-- **Curated folder mirror:** Only books inside your server's `Selected` folder are synced, preserving subfolder layout.
-- **No server duplication:** `library_server.py select` uses symlinks pointing back to your canonical `Library` folder.
-- **Resumable downloads + SHA-256 verification:** Downloads write to `.partial` files, resume with HTTP `Range`, and atomically replace targets only after SHA-256 matches.
-- **Zero-touch safety for personal files:** Personal documents, notebooks, and `.sdr` annotation folders are never deleted. Before removing or replacing an obsolete server-managed book, `.sdr` sidecars are backed up to the server.
-- **Local hash cache:** Avoids re-hashing unchanged files across sync runs.
-- **Multi-platform & optional Tailscale:** Works over standard LAN/HTTPS out of the box; automatically connects `tailscale.koplugin` when your server URL uses a Tailscale `100.64.0.0/10` IP or `*.ts.net` hostname (configurable in settings).
+- Mirrors a server-selected folder (`Selected/`) onto your e-reader, preserving subfolders.
+- Resumable HTTP `Range` downloads + SHA-256 verification + local hash cache.
+- Never deletes personal documents, notebooks, or `.sdr` reading notes (backs up `.sdr` before updating/removing managed books).
+- Zero server duplication (`select` uses symlinks).
+- English UI + 10 translations (`de`, `es`, `fr`, `it`, `ja`, `pl`, `pt`, `pt_BR`, `ru`, `zh_CN`).
 
----
+## Requirements
 
-## 1. Install the KOReader Plugin
+- **KOReader** on Kindle, Kobo, PocketBook, Boox, or Linux, plus Python 3.10+ (or Docker) on your server.
+- **Optional:** Tailscale KOReader plugin — only needed if your server URL uses a Tailscale `100.64.0.0/10` IP or `*.ts.net` host (`Tailscale mode: Auto`). Over local LAN or HTTPS, no extra plugin is required.
 
-1. Download `librarysync.koplugin-vX.Y.Z.zip` from the [GitHub Releases](https://github.com/pierspad/librarysync.koplugin/releases) page.
-2. Extract it into KOReader's `plugins/` folder so you have `koreader/plugins/librarysync.koplugin/main.lua`.
-3. Restart KOReader.
+## Quick Start
 
----
+1. **Server:**
+   ```sh
+   python3 server/library_server.py init --config ./server.json --root ~/Books --bind 0.0.0.0 --port 8093
+   python3 server/library_server.py select --config ./server.json --all
+   python3 server/library_server.py serve --config ./server.json
+   ```
+   *(Docker & `systemd` examples are in [`server/`](server/).)*
+2. **KOReader:** Download `librarysync.koplugin-<version>.zip` from [Releases](https://github.com/pierspad/librarysync.koplugin/releases/latest), extract into `koreader/plugins/`, and restart KOReader.
+3. **Sync:** Open **Tools → Library Sync → Settings**, set **Server URL** and **Access token** (from `server.json`), run **Test server connection**, then tap **Sync library now**.
 
-## 2. Run the Companion Server
-
-Requires **Python 3.10+** (no third-party packages required), or Docker/Podman using `server/Dockerfile`.
-
-```sh
-# 1. Initialize server config and generate a random Bearer token
-python3 server/library_server.py init --config ./server.json --root ~/Books --bind 0.0.0.0 --port 8093
-
-# 2. Select all folders in ~/Books/Library (or pass --title "Comics" --title "SciFi")
-python3 server/library_server.py select --config ./server.json --all
-
-# 3. Verify the manifest
-python3 server/library_server.py manifest --config ./server.json
-
-# 4. Start the server
-python3 server/library_server.py serve --config ./server.json
-```
-
-See [server/docker-compose.example.yml](server/docker-compose.example.yml) and [server/library-sync.service.example](server/library-sync.service.example) for container and `systemd` setups.
-
----
-
-## 3. Configure in KOReader
-
-Open **Tools (🔧) → Library Sync → Settings** and set:
-
-- **Server URL:** e.g. `http://192.168.1.10:8093` or `http://100.x.y.z:8093`
-- **Access token:** the `token` generated in `server.json`
-- **Destination:** optional custom folder (defaults to `<home_dir>/Library`)
-- **Tailscale mode:** `Auto` (default), `Always`, or `Never`
-
-Alternatively, you can generate a `client.json` file with `python3 server/library_server.py client-config --config ./server.json --output client.json` and place it in `<koreader_settings_dir>/librarysync/client.json`.
-
-Then tap **Tools → Library Sync → Sync library now** (or bind the `Sync library now` Dispatcher action to a gesture).
-
----
-
-## Development & Testing
+## Development
 
 ```sh
-make ci
+make ci   # luacheck, LuaJIT unit tests, Python server tests, E2E sync test, i18n check, ZIP build
 ```
 
-This runs:
-1. `luacheck lua`
-2. LuaJIT 2.1 unit tests (`spec/test_util_and_manifest.lua`)
-3. Python server unit tests (`server/test_library_server.py`)
-4. End-to-end sync tests (`spec/test_e2e_sync.py` running `luajit` against the real HTTP server)
-5. `msgfmt --check` on translations (`lua/locale/*.po`)
-6. Package build & verification (`build/librarysync.koplugin-*.zip`)
+## Contributing
+
+Bug reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## AI Disclosure
+
+Developed with assistance from language models for code, tests, and documentation.
+
+## License
+
+See [LICENSE](LICENSE).

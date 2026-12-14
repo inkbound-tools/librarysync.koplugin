@@ -103,5 +103,18 @@ assert(loaded and #loaded.files == 2, "ownership journal roundtrip failed")
 Util.writeFile(engine.active_curl_path, "999999\n")
 engine:cancelActiveCurl()
 
+-- 7. i18n completeness across all 10 shipped .po catalogues
+local i18n = require("ls_i18n")
+local pot_ids = i18n.ids("./lua/locale/librarysync.pot")
+assert(pot_ids and pot_ids["Library Sync"], "librarysync.pot missing expected keys")
+local langs = { "de", "es", "fr", "it", "ja", "pl", "pt", "pt_BR", "ru", "zh_CN" }
+for idx, lang in ipairs(langs) do
+    local parsed_entries = i18n.parse("./lua/locale/" .. lang .. ".po")
+    assert(parsed_entries, "failed to parse locale: " .. lang)
+    for id in pairs(pot_ids) do
+        assert(parsed_entries[id] and parsed_entries[id] ~= "", "missing translation in " .. lang .. " for: " .. id)
+    end
+end
+
 os.execute("rm -rf " .. quote(temp))
 print("LuaJIT unit tests passed")

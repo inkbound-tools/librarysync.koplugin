@@ -1,5 +1,5 @@
 local Util = require("ls_util")
-local _ = require("gettext")
+local _ = require("ls_i18n")
 
 local M = {}
 
