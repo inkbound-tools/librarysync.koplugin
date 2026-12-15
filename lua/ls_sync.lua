@@ -64,6 +64,17 @@ local function ownershipMatches(prev, entry)
         and prev.sha256:lower() == entry.sha256:lower()
 end
 
+local CLOSE_EXTRA_FDS = "for fd in 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do "
+    .. "eval \"exec ${fd}>&-\" 2>/dev/null || true; done; "
+
+local function isPidAlive(pid)
+    if not pid or pid == "" then
+        return false
+    end
+    local ok = Util.runCommand("kill -0 " .. pid .. " 2>/dev/null")
+    return ok == true
+end
+
 local function killProcessIfMatching(pid)
     if not pid or pid == "" then
         return
@@ -196,7 +207,8 @@ end
 function SyncEngine:runTrackedCommand(command)
     self:ensureStateDir()
     local pidfile = self.active_curl_path
-    local wrapped = command .. " & child_pid=$!; echo $child_pid > " .. Util.shellQuote(pidfile)
+    local wrapped = "( " .. CLOSE_EXTRA_FDS .. command .. " ) </dev/null & child_pid=$!; echo $child_pid > "
+        .. Util.shellQuote(pidfile)
         .. "; wait $child_pid; child_result=$?; rm -f " .. Util.shellQuote(pidfile) .. "; exit $child_result"
     return Util.runCommand(wrapped)
 end
@@ -1212,7 +1224,7 @@ function SyncEngine:downloadPool(config, queue, concurrency, owned_by_path, mani
                     .. Util.shellQuote(config.curl_path) .. resume_flag
                     .. " -o " .. Util.shellQuote(partial)
                     .. " " .. Util.shellQuote(self.base_url .. "/v1/files/" .. entry.sha256)
-                local wrapper = "( " .. curl_cmd .. " >/dev/null 2>&1 & cpid=$!; echo $cpid > "
+                local wrapper = "( " .. CLOSE_EXTRA_FDS .. curl_cmd .. " >/dev/null 2>&1 & cpid=$!; echo $cpid > "
                     .. Util.shellQuote(curl_pid_path)
                     .. "; wait $cpid; printf '%d\\n' $? > " .. Util.shellQuote(rc_tmp)
                     .. " && mv -f " .. Util.shellQuote(rc_tmp) .. " " .. Util.shellQuote(rc_path)
@@ -1222,6 +1234,7 @@ function SyncEngine:downloadPool(config, queue, concurrency, owned_by_path, mani
                 if handle then
                     handle:close()
                 end
+                local start_t = os.time()
                 slots[#slots + 1] = {
                     item = item,
                     partial = partial,
@@ -1230,6 +1243,8 @@ function SyncEngine:downloadPool(config, queue, concurrency, owned_by_path, mani
                     rc_tmp = rc_tmp,
                     curl_pid_path = curl_pid_path,
                     sh_pid = sh_pid,
+                    started_at = start_t,
+                    last_alive_check = start_t,
                 }
                 self:writeActiveSlotPids(slots)
             end
@@ -1238,12 +1253,29 @@ function SyncEngine:downloadPool(config, queue, concurrency, owned_by_path, mani
         if #slots > 0 then
             Util.sleepMs(250)
             self:writeActiveSlotPids(slots)
+            local poll_t = os.time()
             local finished_indices = {}
             for s_idx, slot in ipairs(slots) do
                 local rc_raw = Util.readFile(slot.rc_path, 32)
                 local rc_num = rc_raw and tonumber(rc_raw:match("(%d+)"))
                 if rc_num ~= nil then
                     finished_indices[#finished_indices + 1] = { idx = s_idx, code = rc_num }
+                elseif (poll_t - (slot.started_at or poll_t)) > 660 then
+                    local cpid = (Util.readFile(slot.curl_pid_path, 64) or ""):match("(%d+)")
+                    if cpid then
+                        killProcessIfMatching(cpid)
+                    end
+                    if slot.sh_pid then
+                        killProcessIfMatching(slot.sh_pid)
+                    end
+                    finished_indices[#finished_indices + 1] = { idx = s_idx, code = 124 }
+                elseif slot.sh_pid and (poll_t - (slot.last_alive_check or poll_t)) >= 5 then
+                    slot.last_alive_check = poll_t
+                    if not isPidAlive(slot.sh_pid) then
+                        local rc_recheck = Util.readFile(slot.rc_path, 32)
+                        local rc_code = rc_recheck and tonumber(rc_recheck:match("(%d+)"))
+                        finished_indices[#finished_indices + 1] = { idx = s_idx, code = rc_code or 137 }
+                    end
                 end
             end
 

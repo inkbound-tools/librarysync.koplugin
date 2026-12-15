@@ -58,6 +58,8 @@ local LibrarySync = WidgetContainer:extend{
     wifi_was_on = true,
     message_widget = nil,
     progress_timer = nil,
+    last_status_raw = "",
+    last_status_changed_at = 0,
     engine = nil,
     state_dir = nil,
     wake_lock_path = nil,
@@ -133,6 +135,9 @@ function LibrarySync:closeMessage()
         self.message_widget.dismiss_callback = nil
         UIManager:close(self.message_widget)
         self.message_widget = nil
+        if UIManager.setDirty then
+            UIManager:setDirty("all", "full")
+        end
     end
 end
 
@@ -169,6 +174,28 @@ function LibrarySync:updateProgress(progress)
         return
     end
     local raw = Util.readFile(self.engine.status_path, 4096) or ""
+    local now_t = os.time()
+    if raw ~= self.last_status_raw then
+        self.last_status_raw = raw
+        self.last_status_changed_at = now_t
+    elseif (self.last_status_changed_at or 0) > 0 and (now_t - self.last_status_changed_at) > 660 then
+        local dismiss = progress and progress.dismiss_callback
+        pcall(function()
+            if self.engine then
+                self.engine:cancelActiveCurl()
+                self.engine:writeStatus("cancelled", nil, "sync stalled; partial downloads saved")
+                self.engine:postServerStatus("cancelled", nil, "sync stalled")
+            end
+        end)
+        if type(dismiss) == "function" then
+            pcall(dismiss)
+        else
+            self:closeMessage()
+            self:finish()
+            self:showMessage(_("Sync paused. Downloaded books & partial files are saved; sync again to resume."), 10)
+        end
+        return
+    end
     local state = raw:match("state=([^\n]+)") or ""
     local done = tonumber(raw:match("files_completed=(%d+)")) or 0
     local total = tonumber(raw:match("files_total=(%d+)")) or self.engine.total_files or 0
@@ -276,6 +303,7 @@ end
 function LibrarySync:onSuspend()
     if self.busy and self.engine then
         self.suspended_abort = true
+        local dismiss = self.message_widget and self.message_widget.dismiss_callback
         pcall(function()
             self.engine:cancelActiveCurl()
             self.engine:writeStatus("cancelled", nil, "paused before suspend; partial downloads can resume")
@@ -283,6 +311,9 @@ function LibrarySync:onSuspend()
         end)
         self:closeMessage()
         self:finish()
+        if type(dismiss) == "function" then
+            pcall(dismiss)
+        end
     end
 end
 
@@ -345,6 +376,8 @@ function LibrarySync:doSync()
     end
     self.busy = true
     self.suspended_abort = false
+    self.last_status_raw = ""
+    self.last_status_changed_at = os.time()
     self.wifi_was_on = NetworkMgr:isWifiOn()
 
     local config, config_err = self:loadResolvedConfig()
@@ -443,11 +476,17 @@ function LibrarySync:doSync()
                         self.engine.completed_bytes = bytes_num
                         self.engine:writeStatus("complete")
                         self:showMessage(string.format(_("Sync complete: %s books."), tostring(count_num)), 8)
+                        if UIManager.setDirty then
+                            UIManager:setDirty("all", "full")
+                        end
                     else
                         os.remove(self.engine.manifest_path .. ".incoming")
                         local message = marker == "ERROR" and detail or _("Subprocess failed; retry to resume.")
                         self.engine:writeStatus("error", nil, message)
                         self:showMessage(message, 10)
+                        if UIManager.setDirty then
+                            UIManager:setDirty("all", "full")
+                        end
                     end
                 end)
             end)
@@ -521,6 +560,8 @@ function LibrarySync:testConnection()
     end
     self.busy = true
     self.suspended_abort = false
+    self.last_status_raw = ""
+    self.last_status_changed_at = os.time()
     self.wifi_was_on = NetworkMgr:isWifiOn()
 
     local config, config_err = self:loadResolvedConfig()
