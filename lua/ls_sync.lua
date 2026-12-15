@@ -64,8 +64,7 @@ local function ownershipMatches(prev, entry)
         and prev.sha256:lower() == entry.sha256:lower()
 end
 
-local CLOSE_EXTRA_FDS = "for fd in 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do "
-    .. "eval \"exec ${fd}>&-\" 2>/dev/null || true; done; "
+local CLOSE_LOW_FDS = "3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&-"
 
 local function isPidAlive(pid)
     if not pid or pid == "" then
@@ -207,7 +206,7 @@ end
 function SyncEngine:runTrackedCommand(command)
     self:ensureStateDir()
     local pidfile = self.active_curl_path
-    local wrapped = "( " .. CLOSE_EXTRA_FDS .. command .. " ) </dev/null & child_pid=$!; echo $child_pid > "
+    local wrapped = command .. " </dev/null & child_pid=$!; echo $child_pid > "
         .. Util.shellQuote(pidfile)
         .. "; wait $child_pid; child_result=$?; rm -f " .. Util.shellQuote(pidfile) .. "; exit $child_result"
     return Util.runCommand(wrapped)
@@ -1224,7 +1223,8 @@ function SyncEngine:downloadPool(config, queue, concurrency, owned_by_path, mani
                     .. Util.shellQuote(config.curl_path) .. resume_flag
                     .. " -o " .. Util.shellQuote(partial)
                     .. " " .. Util.shellQuote(self.base_url .. "/v1/files/" .. entry.sha256)
-                local wrapper = "( " .. CLOSE_EXTRA_FDS .. curl_cmd .. " >/dev/null 2>&1 & cpid=$!; echo $cpid > "
+                local wrapper = "( " .. curl_cmd .. " >/dev/null 2>&1 </dev/null " .. CLOSE_LOW_FDS
+                    .. " & cpid=$!; echo $cpid > "
                     .. Util.shellQuote(curl_pid_path)
                     .. "; wait $cpid; printf '%d\\n' $? > " .. Util.shellQuote(rc_tmp)
                     .. " && mv -f " .. Util.shellQuote(rc_tmp) .. " " .. Util.shellQuote(rc_path)
