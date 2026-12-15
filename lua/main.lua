@@ -51,20 +51,37 @@ local LibrarySync = WidgetContainer:extend{
     name = "librarysync",
     is_doc_only = false,
     busy = false,
+    suspended_abort = false,
     previous_pause_auto_suspend = false,
+    previous_kindle_prevent_ss = false,
     wake_prevented = false,
     wifi_was_on = true,
     message_widget = nil,
     progress_timer = nil,
     engine = nil,
     state_dir = nil,
+    wake_lock_path = nil,
     settings = nil,
 }
 
+function LibrarySync:recoverStaleState()
+    if self.engine then
+        pcall(function() self.engine:cleanupCurlConfig() end)
+    end
+    if self.wake_lock_path and self.engine and self.engine:existingSize(self.wake_lock_path) then
+        os.remove(self.wake_lock_path)
+        if Device:isKindle() and not PluginShare.keepalive then
+            os.execute("lipc-set-prop com.lab126.powerd preventScreenSaver 0 >/dev/null 2>&1")
+        end
+    end
+end
+
 function LibrarySync:init()
     self.state_dir = Config.stateDir(DataStorage:getSettingsDir())
+    self.wake_lock_path = self.state_dir .. "/.wake_lock"
     self.settings = G_reader_settings:readSetting("librarysync") or {}
     self.engine = self:buildEngine(self.settings)
+    self:recoverStaleState()
     if self.ui then
         self.ui.menu:registerToMainMenu(self)
     end
@@ -165,13 +182,22 @@ function LibrarySync:updateProgress(progress)
     end
     local lines = {
         string.format(
-            _("Syncing: %d / %d books. Tap here to cancel safely; you can resume later."),
+            _("Syncing: %d / %d books. Tap here to pause safely (progress & partial files are saved)."),
             done, total
         ),
     }
     local details = {}
     if state ~= "" then
-        details[#details + 1] = state
+        local state_labels = {
+            ["connecting-wifi"] = _("Connecting Wi-Fi…"),
+            ["fetching-manifest"] = _("Fetching catalog…"),
+            ["preflight"] = _("Checking local books & space…"),
+            ["downloading"] = _("Downloading…"),
+            ["complete"] = _("Completed"),
+            ["cancelled"] = _("Cancelled"),
+            ["error"] = _("Error"),
+        }
+        details[#details + 1] = state_labels[state] or state
     end
     if bytes_total > 0 then
         details[#details + 1] = string.format("%.2f / %.2f GiB", bytes_done / GiB, bytes_total / GiB)
@@ -200,8 +226,28 @@ function LibrarySync:keepAwake(enabled)
         self.previous_pause_auto_suspend = PluginShare.pause_auto_suspend == true
         PluginShare.pause_auto_suspend = true
         UIManager:preventStandby()
+        if Device:isKindle() then
+            local ok_ss, ss_val = Util.runCommand("lipc-get-prop -i com.lab126.powerd preventScreenSaver 2>/dev/null")
+            self.previous_kindle_prevent_ss = ok_ss and tostring(ss_val or ""):match("1") ~= nil
+            if not self.previous_kindle_prevent_ss then
+                if self.wake_lock_path and self.engine then
+                    self.engine:ensureStateDir()
+                    Util.writeFile(self.wake_lock_path, tostring(os.time()) .. "\n")
+                end
+                os.execute("lipc-set-prop com.lab126.powerd preventScreenSaver 1 >/dev/null 2>&1")
+            end
+        end
         self.wake_prevented = true
     elseif not enabled and self.wake_prevented then
+        if Device:isKindle() then
+            if self.wake_lock_path then
+                os.remove(self.wake_lock_path)
+            end
+            if not self.previous_kindle_prevent_ss and not PluginShare.keepalive then
+                os.execute("lipc-set-prop com.lab126.powerd preventScreenSaver 0 >/dev/null 2>&1")
+            end
+            self.previous_kindle_prevent_ss = false
+        end
         UIManager:allowStandby()
         if not self.previous_pause_auto_suspend then
             PluginShare.pause_auto_suspend = false
@@ -211,6 +257,10 @@ function LibrarySync:keepAwake(enabled)
 end
 
 function LibrarySync:finish()
+    if self.progress_timer then
+        UIManager:unschedule(self.progress_timer)
+        self.progress_timer = nil
+    end
     if self.wake_prevented then
         pcall(self.keepAwake, self, false)
     end
@@ -221,6 +271,25 @@ function LibrarySync:finish()
         pcall(function() NetworkMgr:turnOffWifi() end)
     end
     self.busy = false
+end
+
+function LibrarySync:onSuspend()
+    if self.busy and self.engine then
+        self.suspended_abort = true
+        pcall(function()
+            self.engine:cancelActiveCurl()
+            self.engine:writeStatus("cancelled", nil, "paused before suspend; partial downloads can resume")
+            self.engine:postServerStatus("cancelled", nil, "paused before suspend")
+        end)
+        self:closeMessage()
+        self:finish()
+    end
+end
+
+function LibrarySync:onResume()
+    if self.message_widget or self.busy then
+        UIManager:setDirty("all", "full")
+    end
 end
 
 function LibrarySync:ensureTailscale(config, callback)
@@ -275,6 +344,7 @@ function LibrarySync:doSync()
         return
     end
     self.busy = true
+    self.suspended_abort = false
     self.wifi_was_on = NetworkMgr:isWifiOn()
 
     local config, config_err = self:loadResolvedConfig()
@@ -336,17 +406,23 @@ function LibrarySync:doSync()
                             return "OK\n" .. tostring(detail) .. "\n"
                                 .. tostring(manifest.total_bytes) .. "\n" .. tostring(manifest.library_id)
                         end
+                        self.engine:postServerStatus("error", nil, tostring(detail))
                         os.remove(incoming)
                         return "ERROR\n" .. tostring(detail)
                     end, progress, true)
                     if not completed then
                         self.engine:cancelActiveCurl()
+                        self.engine:postServerStatus("cancelled", nil, "cancelled", config.base_urls and config.base_urls[1])
                     end
                     self:finish()
                     self:closeMessage()
                     if not completed then
-                        self.engine:writeStatus("cancelled", nil, "tap to cancel; partial downloads can resume")
-                        self:showMessage(_("Sync cancelled. Verified files are preserved; you can resume later."), 10)
+                        self.engine:writeStatus("cancelled", nil, "paused by user; partial downloads can resume")
+                        self:showMessage(_("Sync paused. Downloaded books & partial files are saved; sync again to resume."), 10)
+                        return
+                    end
+                    if self.suspended_abort then
+                        self.suspended_abort = false
                         return
                     end
                     local marker, detail
@@ -444,6 +520,7 @@ function LibrarySync:testConnection()
         return
     end
     self.busy = true
+    self.suspended_abort = false
     self.wifi_was_on = NetworkMgr:isWifiOn()
 
     local config, config_err = self:loadResolvedConfig()
@@ -628,12 +705,12 @@ function LibrarySync:addToMainMenu(menu_items)
     local parallel_items = {}
     for idx, count in ipairs({ 1, 2, 3, 4 }) do
         local label = count == 1 and _("1 (Safe / low RAM)")
-            or (count == 2 and _("2 (Balanced)")
-            or (count == 3 and _("3 (Fast)") or _("4 (Maximum, default)")))
+            or (count == 2 and _("2 (Balanced, recommended)")
+            or (count == 3 and _("3 (Fast)") or _("4 (Maximum)")))
         parallel_items[idx] = {
             text = label,
             checked_func = function()
-                return (tonumber(self.settings.parallel_downloads) or 4) == count
+                return (tonumber(self.settings.parallel_downloads) or 2) == count
             end,
             callback = function()
                 self.settings.parallel_downloads = count

@@ -321,8 +321,8 @@ msgstr "サイズが一致しません: "
 msgid "Subprocess failed; retry to resume."
 msgstr "サブプロセスが失敗しました。再試行して再開してください。"
 
-msgid "Sync cancelled. Verified files are preserved; you can resume later."
-msgstr "同期をキャンセルしました。検証済みファイルは保持され、後で再開できます。"
+msgid "Sync paused. Downloaded books & partial files are saved; sync again to resume."
+msgstr "同期を一時停止しました。ダウンロード済み書籍と途中ファイルは保持されます。再開するには再度同期してください。"
 
 #, lua-format
 msgid "Sync complete: %s books."
@@ -332,8 +332,8 @@ msgid "Sync library now"
 msgstr "今すぐライブラリを同期"
 
 #, lua-format
-msgid "Syncing: %d / %d books. Tap here to cancel safely; you can resume later."
-msgstr "同期中: %d / %d 冊。タップで安全にキャンセル（後で再開可能）。"
+msgid "Syncing: %d / %d books. Tap here to pause safely (progress & partial files are saved)."
+msgstr "同期中: %d / %d 冊。ここをタップして安全に一時停止（進捗と一部ファイルは保持されます）。"
 
 msgid "Tailscale did not connect. Check Tailscale login on this device."
 msgstr "Tailscale に接続できませんでした。この端末のログイン状態を確認してください。"

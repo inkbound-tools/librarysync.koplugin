@@ -315,7 +315,7 @@ msgstr ""
 msgid "Subprocess failed; retry to resume."
 msgstr ""
 
-msgid "Sync cancelled. Verified files are preserved; you can resume later."
+msgid "Sync paused. Downloaded books & partial files are saved; sync again to resume."
 msgstr ""
 
 #, lua-format
@@ -327,7 +327,7 @@ msgstr ""
 
 #, lua-format
 msgid ""
-"Syncing: %d / %d books. Tap here to cancel safely; you can resume later."
+"Syncing: %d / %d books. Tap here to pause safely (progress & partial files are saved)."
 msgstr ""
 
 msgid "Tailscale did not connect. Check Tailscale login on this device."

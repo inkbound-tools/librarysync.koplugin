@@ -321,8 +321,8 @@ msgstr "文件大小不匹配: "
 msgid "Subprocess failed; retry to resume."
 msgstr "子进程失败；请重试以继续。"
 
-msgid "Sync cancelled. Verified files are preserved; you can resume later."
-msgstr "同步已取消。已校验的文件已保留；可稍后继续。"
+msgid "Sync paused. Downloaded books & partial files are saved; sync again to resume."
+msgstr "同步已暂停。已下载书籍与部分文件已保存；再次同步即可断点续传。"
 
 #, lua-format
 msgid "Sync complete: %s books."
@@ -332,8 +332,8 @@ msgid "Sync library now"
 msgstr "立即同步书库"
 
 #, lua-format
-msgid "Syncing: %d / %d books. Tap here to cancel safely; you can resume later."
-msgstr "正在同步: %d / %d 本书。点击此处安全取消；稍后可断点续传。"
+msgid "Syncing: %d / %d books. Tap here to pause safely (progress & partial files are saved)."
+msgstr "正在同步：%d / %d 本。点击此处安全暂停（进度与已下载文件将保留）。"
 
 msgid "Tailscale did not connect. Check Tailscale login on this device."
 msgstr "Tailscale 未连接。请检查此设备上的 Tailscale 登录状态。"

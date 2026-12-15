@@ -321,8 +321,8 @@ msgstr "Tamanho incompatível para: "
 msgid "Subprocess failed; retry to resume."
 msgstr "Subprocesso falhou; tente novamente para retomar."
 
-msgid "Sync cancelled. Verified files are preserved; you can resume later."
-msgstr "Sincronização cancelada. Os ficheiros verificados mantêm-se; retome mais tarde."
+msgid "Sync paused. Downloaded books & partial files are saved; sync again to resume."
+msgstr "Sincronização em pausa. Os livros descarregados e ficheiros parciais são guardados; sincronize novamente para retomar."
 
 #, lua-format
 msgid "Sync complete: %s books."
@@ -332,8 +332,8 @@ msgid "Sync library now"
 msgstr "Sincronizar biblioteca agora"
 
 #, lua-format
-msgid "Syncing: %d / %d books. Tap here to cancel safely; you can resume later."
-msgstr "A sincronizar: %d / %d livros. Toque para cancelar; pode retomar mais tarde."
+msgid "Syncing: %d / %d books. Tap here to pause safely (progress & partial files are saved)."
+msgstr "A sincronizar: %d / %d livros. Toque aqui para pausar com segurança (progresso e ficheiros guardados)."
 
 msgid "Tailscale did not connect. Check Tailscale login on this device."
 msgstr "O Tailscale não ligou. Verifique a sessão Tailscale neste dispositivo."

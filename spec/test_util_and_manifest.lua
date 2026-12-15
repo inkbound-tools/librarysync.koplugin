@@ -72,7 +72,7 @@ local cfg, cerr = Config.load{
     Json = Json,
 }
 assert(cfg and not cerr, "Config.load from client.json failed: " .. tostring(cerr))
-assert(cfg.parallel_downloads == 4, "default parallel_downloads must be 4")
+assert(cfg.parallel_downloads == 2, "default parallel_downloads must be 2")
 assert(Config.shouldUseTailscale(cfg) == false, "LAN IP must not require Tailscale in auto mode")
 
 local bad_cfg, _ = Config.load{

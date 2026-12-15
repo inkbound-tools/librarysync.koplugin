@@ -20,6 +20,9 @@ function SyncEngine:new(opts)
         total_bytes = 0,
         session_bytes = 0,
         sync_started_at = 0,
+        _speed_window_bytes = 0,
+        _speed_window_start = 0,
+        last_speed_bps = 0,
         hash_cache = nil,
         base_url = nil,
         _state_dir_ready = false,
@@ -78,6 +81,39 @@ local function killProcessIfMatching(pid)
     end
 end
 
+function SyncEngine:computeSpeedBps()
+    local now_t = os.time()
+    local wbytes = self._speed_window_bytes or 0
+    local wstart = self._speed_window_start or 0
+    if wbytes > 0 and wstart > 0 then
+        local elapsed = now_t - wstart
+        if elapsed > 0 and elapsed <= 3600 then
+            self.last_speed_bps = math.floor(wbytes / elapsed)
+            return self.last_speed_bps
+        end
+    end
+    if (self.session_bytes or 0) > 0 and (self.sync_started_at or 0) > 0 then
+        local total_elapsed = now_t - self.sync_started_at
+        if total_elapsed > 0 and total_elapsed <= 3600 then
+            self.last_speed_bps = math.floor(self.session_bytes / total_elapsed)
+            return self.last_speed_bps
+        end
+    end
+    return self.last_speed_bps or 0
+end
+
+function SyncEngine:recordSpeedSample(bytes_added)
+    local b = math.max(0, tonumber(bytes_added) or 0)
+    self.session_bytes = (self.session_bytes or 0) + b
+    local now_t = os.time()
+    if (self._speed_window_start or 0) == 0 or (now_t - self._speed_window_start) > 120 or (now_t - self._speed_window_start) < 0 then
+        self._speed_window_start = now_t - 1
+        self._speed_window_bytes = b
+    else
+        self._speed_window_bytes = (self._speed_window_bytes or 0) + b
+    end
+end
+
 function SyncEngine:writeStatus(state, current_path, message)
     self:ensureStateDir()
     local tmp = self.status_path .. ".tmp"
@@ -88,11 +124,7 @@ function SyncEngine:writeStatus(state, current_path, message)
     local function clean(value)
         return tostring(value or ""):gsub("[%c]", " ")
     end
-    local speed_bps = 0
-    if state == "downloading" and (self.session_bytes or 0) > 0 and (self.sync_started_at or 0) > 0 then
-        local elapsed = math.max(1, os.time() - self.sync_started_at)
-        speed_bps = math.floor(self.session_bytes / elapsed)
-    end
+    local speed_bps = state == "downloading" and self:computeSpeedBps() or 0
     file:write("state=" .. clean(state) .. "\n")
     file:write("updated=" .. os.date("!%Y-%m-%dT%H:%M:%SZ") .. "\n")
     file:write("files_completed=" .. tostring(self.completed_files or 0) .. "\n")
@@ -116,6 +148,49 @@ function SyncEngine:writeStatus(state, current_path, message)
     if self.on_status then
         self.on_status(state, self.completed_files, self.total_files, current_path, message)
     end
+    if state == "downloading" and self.base_url then
+        local now_t = os.time()
+        if (now_t - (self._last_remote_status_at or 0)) >= 8 then
+            self._last_remote_status_at = now_t
+            self:postServerStatus(state, current_path, message)
+        end
+    end
+end
+
+function SyncEngine:postServerStatus(state, current_path, message, explicit_url)
+    local base = explicit_url or self.base_url
+    if type(base) ~= "string" or base == "" or not self.curl_conf_path then
+        return false
+    end
+    if not self:existingSize(self.curl_conf_path) then
+        return false
+    end
+    local speed_bps = state == "downloading" and self:computeSpeedBps() or 0
+    local cur_json = (type(current_path) == "string" and current_path ~= "")
+        and Util.jsonString(current_path) or "null"
+    local msg_json = (type(message) == "string" and message ~= "")
+        and Util.jsonString(message) or "null"
+    local body = '{"state":' .. Util.jsonString(tostring(state or "unknown"))
+        .. ',"completed_files":' .. tostring(math.floor(self.completed_files or 0))
+        .. ',"total_files":' .. tostring(math.floor(self.total_files or 0))
+        .. ',"completed_bytes":' .. tostring(math.floor(self.completed_bytes or 0))
+        .. ',"total_bytes":' .. tostring(math.floor(self.total_bytes or 0))
+        .. ',"current_path":' .. cur_json
+        .. ',"speed_bps":' .. tostring(speed_bps)
+        .. ',"message":' .. msg_json
+        .. '}'
+    local body_file = self.state_dir .. "/status-report.json"
+    if not Util.writeFile(body_file, body) then
+        return false
+    end
+    local cmd = "curl --silent --fail --connect-timeout 2 --max-time 4 --config "
+        .. Util.shellQuote(self.curl_conf_path)
+        .. " -H 'Content-Type: application/json' --data-binary @" .. Util.shellQuote(body_file)
+        .. " -o /dev/null " .. Util.shellQuote(base .. "/v1/transfer/status")
+        .. " >/dev/null 2>&1"
+    local ok = Util.runCommand(cmd)
+    os.remove(body_file)
+    return ok
 end
 
 function SyncEngine:runTrackedCommand(command)
@@ -169,9 +244,23 @@ function SyncEngine:curlConfig(token)
     return self.curl_conf_path
 end
 
+function SyncEngine:cleanupSlotFiles()
+    if self.lfs and self.lfs.dir and type(self.state_dir) == "string" then
+        local ok_dir, iter, dir_obj = pcall(self.lfs.dir, self.state_dir)
+        if ok_dir and iter then
+            for fname in iter, dir_obj do
+                if fname:match("^slot%-%d+%.pid$") or fname:match("^slot%-%d+%.rc") then
+                    os.remove(self.state_dir .. "/" .. fname)
+                end
+            end
+        end
+    end
+end
+
 function SyncEngine:cleanupCurlConfig()
     os.remove(self.curl_conf_path)
     os.remove(self.active_curl_path)
+    self:cleanupSlotFiles()
 end
 
 function SyncEngine:existingSize(path)
@@ -359,13 +448,15 @@ end
 function SyncEngine:fetchManifest(config)
     self:ensureStateDir()
     self:writeStatus("fetching-manifest")
+    local connect_timeout = (#config.base_urls > 1) and 4 or 10
     for idx, base_url in ipairs(config.base_urls) do
         self.base_url = base_url
         for attempt = 1, 2 do
             local incoming = self.manifest_path .. ".incoming"
             os.remove(incoming)
             local command = "curl --silent --show-error --fail"
-                .. " --connect-timeout 10 --max-time 25 --retry 1 --retry-delay 2 --config "
+                .. " --connect-timeout " .. tostring(connect_timeout)
+                .. " --max-time 25 --retry 1 --retry-delay 2 --config "
                 .. Util.shellQuote(config.curl_path) .. " -H 'Accept: application/json' -o "
                 .. Util.shellQuote(incoming) .. " " .. Util.shellQuote(base_url .. "/v1/manifest")
             local ok = self:runCurl(command)
@@ -450,7 +541,7 @@ function SyncEngine:requestSidecarBackup(config)
     os.remove(response)
     local parsed, result = pcall(self.Json.decode, raw)
     if not parsed or type(result) ~= "table" or result.ok ~= true
-        or result.stored ~= true or not Util.isInteger(result.files) or result.files == 0 then
+        or result.stored ~= true or not Util.isInteger(result.files) or result.files < 0 then
         return false, _("Server did not confirm sidecar backup; no files will be removed.")
     end
     return true
@@ -491,13 +582,16 @@ function SyncEngine:downloadFile(config, entry, expected)
             size = nil
         end
 
-        local command = "curl --silent --show-error --fail --connect-timeout 10 --max-time 0"
+        local command = "curl --silent --show-error --fail --connect-timeout 10 --max-time 600"
             .. " --speed-limit 4096 --speed-time 45 --retry 3 --retry-delay 2 --config "
             .. Util.shellQuote(config.curl_path) .. (size and size > 0 and " -C -" or "")
             .. " -o " .. Util.shellQuote(partial)
             .. " " .. Util.shellQuote(self.base_url .. "/v1/files/" .. entry.sha256)
         local ok = self:runCurl(command)
         if not ok then
+            if size and size > 0 then
+                os.remove(partial)
+            end
             last_err = _("Download interrupted for: ") .. entry.path
         elseif self:existingSize(partial) ~= entry.size then
             last_err = _("Size mismatch for: ") .. entry.path
@@ -588,6 +682,7 @@ function SyncEngine:sync(config, manifest, incoming, battery_check_fn)
     self.total_files = #manifest.files
     self.total_bytes = manifest.total_bytes
     self:writeStatus("preflight")
+    self:postServerStatus("preflight")
 
     local previous = Manifest.loadPreviousManifest(self.manifest_path, self.Json)
     if previous and previous.library_id ~= manifest.library_id then
@@ -828,6 +923,38 @@ function SyncEngine:sync(config, manifest, incoming, battery_check_fn)
         ownership_dirty = false
     end
 
+    local small_queue, large_queue = {}, {}
+    for _, item in ipairs(pending_downloads) do
+        local psize = self:existingSize(item.path .. ".partial")
+        if item.entry.size <= (2 * 1024 * 1024) and not psize then
+            small_queue[#small_queue + 1] = item
+        else
+            large_queue[#large_queue + 1] = item
+        end
+    end
+
+    if #small_queue > 0 then
+        local idx_s = 1
+        while idx_s <= #small_queue do
+            local chunk = {}
+            local end_s = math.min(#small_queue, idx_s + 9)
+            for k = idx_s, end_s do
+                chunk[#chunk + 1] = small_queue[k]
+            end
+            self:writeStatus("downloading", chunk[1].entry.path)
+            local ok_b, err_b, failed = self:downloadSmallBatch(config, chunk, owned_by_path, manifest)
+            if not ok_b then
+                return false, err_b
+            end
+            ownership_dirty = false
+            for _, fitem in ipairs(failed or {}) do
+                large_queue[#large_queue + 1] = fitem
+            end
+            idx_s = end_s + 1
+        end
+    end
+    pending_downloads = large_queue
+
     local concurrency = math.max(1, math.min(4, math.floor(tonumber(config.parallel_downloads) or 4)))
     if concurrency == 1 or #pending_downloads <= 1 then
         for idx, item in ipairs(pending_downloads) do
@@ -839,7 +966,7 @@ function SyncEngine:sync(config, manifest, incoming, battery_check_fn)
             end
             self.completed_files = self.completed_files + 1
             self.completed_bytes = self.completed_bytes + item.entry.size
-            self.session_bytes = self.session_bytes + math.max(0, item.entry.size - initial_partial)
+            self:recordSpeedSample(item.entry.size - initial_partial)
             owned_by_path[item.entry.path] = item.entry
             if not Manifest.saveOwnership(self.manifest_path, owned_by_path, manifest.library_id, manifest.snapshot_id) then
                 return false, _("Unable to record verified file; retry to resume.")
@@ -879,6 +1006,9 @@ function SyncEngine:sync(config, manifest, incoming, battery_check_fn)
     end
 
     os.remove(incoming)
+    self.completed_files = #manifest.files
+    self.completed_bytes = manifest.total_bytes
+    self:postServerStatus("complete")
     return true, #manifest.files
 end
 
@@ -915,6 +1045,83 @@ function SyncEngine:killSlots(slots)
     os.remove(self.active_curl_path)
 end
 
+function SyncEngine:downloadSmallBatch(config, batch, owned_by_path, manifest)
+    if #batch == 0 then
+        return true, nil, {}
+    end
+    local function qcfg(val)
+        return '"' .. tostring(val):gsub('\\', '\\\\'):gsub('"', '\\"') .. '"'
+    end
+    local cfg_lines = {}
+    for idx, item in ipairs(batch) do
+        local entry = item.entry
+        local path = item.path
+        local partial = path .. ".partial"
+        if not self:safeBookPath(entry.path, false) or not self:safeBookPath(entry.path .. ".partial", false) then
+            return false, _("Unsafe library path; no file overwritten.")
+        end
+        local parent = path:match("^(.*)/[^/]+$")
+        if not Util.runCommand("mkdir -p " .. Util.shellQuote(parent)) then
+            return false, _("Unable to create library subfolder.")
+        end
+        if idx > 1 then
+            cfg_lines[#cfg_lines + 1] = "next"
+        end
+        cfg_lines[#cfg_lines + 1] = "silent"
+        cfg_lines[#cfg_lines + 1] = "show-error"
+        cfg_lines[#cfg_lines + 1] = "fail"
+        cfg_lines[#cfg_lines + 1] = "connect-timeout = 10"
+        cfg_lines[#cfg_lines + 1] = "max-time = 600"
+        cfg_lines[#cfg_lines + 1] = "speed-limit = 4096"
+        cfg_lines[#cfg_lines + 1] = "speed-time = 45"
+        cfg_lines[#cfg_lines + 1] = "url = " .. qcfg(self.base_url .. "/v1/files/" .. entry.sha256)
+        cfg_lines[#cfg_lines + 1] = "output = " .. qcfg(partial)
+    end
+    local batch_conf = self.state_dir .. "/batch.conf"
+    if not Util.writeFile(batch_conf, table.concat(cfg_lines, "\n") .. "\n") then
+        return true, nil, batch
+    end
+    os.execute("chmod 600 " .. Util.shellQuote(batch_conf) .. " 2>/dev/null")
+    self:runCurl("curl --config " .. Util.shellQuote(config.curl_path) .. " --config " .. Util.shellQuote(batch_conf))
+    os.remove(batch_conf)
+
+    local retry_items = {}
+    local any_saved = false
+    for _, item in ipairs(batch) do
+        local entry = item.entry
+        local partial = item.path .. ".partial"
+        if self:existingSize(partial) == entry.size then
+            local digest = self:fileHash(partial, true)
+            if digest and digest:lower() == entry.sha256:lower() then
+                if not self:expectedTargetMatches(item.path, item.expected) then
+                    return false, _("Local file changed during transfer: ") .. entry.path
+                end
+                if not os.rename(partial, item.path) then
+                    return false, _("Unable to finalize downloaded file: ") .. entry.path
+                end
+                self:rememberHash(item.path, digest)
+                self.completed_files = self.completed_files + 1
+                self.completed_bytes = self.completed_bytes + entry.size
+                self:recordSpeedSample(entry.size)
+                owned_by_path[entry.path] = entry
+                any_saved = true
+            else
+                os.remove(partial)
+                retry_items[#retry_items + 1] = item
+            end
+        else
+            retry_items[#retry_items + 1] = item
+        end
+    end
+    if any_saved then
+        if not Manifest.saveOwnership(self.manifest_path, owned_by_path, manifest.library_id, manifest.snapshot_id) then
+            return false, _("Unable to record verified file; retry to resume.")
+        end
+        self:writeStatus("downloading", batch[#batch].entry.path)
+    end
+    return true, nil, retry_items
+end
+
 function SyncEngine:downloadPool(config, queue, concurrency, owned_by_path, manifest)
     local backoffs = { 2, 5 }
     local slots = {}
@@ -932,7 +1139,7 @@ function SyncEngine:downloadPool(config, queue, concurrency, owned_by_path, mani
         self:rememberHash(item.path, digest)
         self.completed_files = self.completed_files + 1
         self.completed_bytes = self.completed_bytes + item.entry.size
-        self.session_bytes = self.session_bytes + math.max(0, transferred_bytes)
+        self:recordSpeedSample(transferred_bytes)
         owned_by_path[item.entry.path] = item.entry
         if not Manifest.saveOwnership(self.manifest_path, owned_by_path, manifest.library_id, manifest.snapshot_id) then
             return false, _("Unable to record verified file; retry to resume.")
@@ -1000,7 +1207,7 @@ function SyncEngine:downloadPool(config, queue, concurrency, owned_by_path, mani
                 os.remove(rc_tmp)
                 os.remove(curl_pid_path)
                 local resume_flag = (size and size > 0) and " -C -" or ""
-                local curl_cmd = "curl --silent --show-error --fail --connect-timeout 10 --max-time 0"
+                local curl_cmd = "curl --silent --show-error --fail --connect-timeout 10 --max-time 600"
                     .. " --speed-limit 4096 --speed-time 45 --retry 3 --retry-delay 2 --config "
                     .. Util.shellQuote(config.curl_path) .. resume_flag
                     .. " -o " .. Util.shellQuote(partial)
@@ -1050,6 +1257,9 @@ function SyncEngine:downloadPool(config, queue, concurrency, owned_by_path, mani
                 local entry = item.entry
                 local fail_err = nil
                 if info.code ~= 0 then
+                    if slot.start_size and slot.start_size > 0 then
+                        os.remove(slot.partial)
+                    end
                     fail_err = _("Download interrupted for: ") .. entry.path
                 elseif self:existingSize(slot.partial) ~= entry.size then
                     fail_err = _("Size mismatch for: ") .. entry.path

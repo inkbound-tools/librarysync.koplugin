@@ -7,7 +7,7 @@ Detailed connection modes, server options, sync internals, and development check
 | Where are you? | Server URL to use | Tailscale plugin needed? |
 | :--- | :--- | :--- |
 | Same home Wi-Fi (LAN) | `http://<PC-LAN-IP>:8093` (e.g. `http://192.168.1.10:8093`) | No |
-| Anywhere over internet | `http://<PC-TAILSCALE-IP>:8093` (`100.x.y.z`) | Optional (`Auto` turns it on only for `100.64.0.0/10` / `*.ts.net`) |
+| Anywhere over internet | `http://<PC-TAILSCALE-IP>:8093` (`100.x.y.z`) | Yes — install [**koreader-tailscale**](https://github.com/victoria-riley-barnett/koreader-tailscale) (`Auto` turns it on only for `100.64.0.0/10` / `*.ts.net`) |
 
 In **Tools → Library Sync**, you can test connectivity with **Test server connection** and switch between LAN and Tailscale URLs or let `Auto` manage Tailscale routing when connecting to `100.64.0.0/10` or `*.ts.net` addresses.
 
@@ -22,7 +22,8 @@ Choose the server that fits your setup:
 
 ## Performance & Safety Details
 
-- **Parallel HTTP/1.1 streams:** Downloads up to **4** concurrent pipelined HTTP/1.1 keep-alive streams (configurable `1–4` in **Tools → Library Sync → Parallel downloads**) in a background subprocess so the KOReader UI stays responsive with live `MB/s` progress and instant tap-to-cancel.
+- **Parallel HTTP/1.1 keep-alive streams & batching:** Downloads up to **4** concurrent streams (default **2** for optimal flash I/O on e-readers, configurable `1–4`) and batches small books over persistent HTTP/1.1 keep-alive connections (`curl --next`) so hundreds of small EPUBs/manga chapters transfer in seconds without TLS handshake overhead.
+- **Suspend / resume wake-lock safety:** Holds an active sleep/screensaver guard during preflight and transfers, cleans up safely on suspend (`onSuspend`/`onResume`), and uses bounded subprocess timeouts so e-readers never freeze if Wi-Fi drops mid-sync.
 - **SHA-256 verification & cache:** Verifies downloaded files against server SHA-256 checksums and uses FUSE/vfat-safe `size:mtime` caching to skip unchanged books quickly without re-hashing every file.
 - **`.sdr` sidecar backups:** Before replacing or removing a managed book, the plugin backs up its `.sdr` reading-progress/annotations folder to the server so notes are never lost.
 - **Empty-folder pruning & personal-file isolation:** Removes only empty directories that were created for managed sync content; personal documents, USB/LocalSend transfers, and KOReader notebooks are never touched or deleted.

@@ -26,6 +26,14 @@ Mirror selected books over Wi-Fi or Tailscale with one tap—no OPDS, Calibre, o
 | Personal files sent via **LocalSend**, USB, or KOReader notebooks | **Never touched or deleted** by sync |
 | Book deleted manually on device | Restored from server on next sync unless deselected on server first |
 
+## Syncing Outside Home Wi-Fi (Tailscale)
+
+Local home Wi-Fi (`http://<PC-LAN-IP>:8093`) works out of the box with no extra plugins. To sync from anywhere over the internet without port forwarding:
+
+1. Install **Tailscale** on your server host (or expose it via Caddy/Tailscale HTTPS).
+2. Install **[koreader-tailscale](https://github.com/victoria-riley-barnett/koreader-tailscale)** on KOReader and sign in to the same tailnet.
+3. Add your server's Tailscale IP/domain (e.g., `http://100.x.y.z:8093` or `https://books.example.ts.net`) to `server_urls` during pairing. Library Sync tries LAN first and automatically brings up/routes over Tailscale (`Auto` mode) when only the Tailscale URL is reachable.
+
 ## Setup with an AI Agent
 
 Paste this prompt into an AI assistant with access to your computer/e-reader to install and pair the plugin:

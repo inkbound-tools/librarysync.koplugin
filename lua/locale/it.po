@@ -321,8 +321,8 @@ msgstr "Dimensione non corrispondente per: "
 msgid "Subprocess failed; retry to resume."
 msgstr "Processo secondario fallito; riprova per riprendere."
 
-msgid "Sync cancelled. Verified files are preserved; you can resume later."
-msgstr "Sincronizzazione annullata. I file verificati sono conservati; puoi riprendere più tardi."
+msgid "Sync paused. Downloaded books & partial files are saved; sync again to resume."
+msgstr "Sincronizzazione in pausa. I libri già scaricati e i file parziali restano salvati; riavvia il sync per riprendere."
 
 #, lua-format
 msgid "Sync complete: %s books."
@@ -332,8 +332,8 @@ msgid "Sync library now"
 msgstr "Sincronizza biblioteca ora"
 
 #, lua-format
-msgid "Syncing: %d / %d books. Tap here to cancel safely; you can resume later."
-msgstr "Sincronizzazione: %d / %d libri. Tocca qui per annullare in sicurezza; puoi riprendere più tardi."
+msgid "Syncing: %d / %d books. Tap here to pause safely (progress & partial files are saved)."
+msgstr "Sincronizzazione: %d / %d libri. Tocca qui per mettere in pausa (i progressi e i file già scaricati restano salvati)."
 
 msgid "Tailscale did not connect. Check Tailscale login on this device."
 msgstr "Tailscale non si è connesso. Controlla l'accesso Tailscale su questo dispositivo."
@@ -407,3 +407,24 @@ msgstr "non impostato"
 
 msgid "unknown"
 msgstr "sconosciuto"
+
+msgid "Connecting Wi-Fi…"
+msgstr "Connessione Wi-Fi…"
+
+msgid "Fetching catalog…"
+msgstr "Scaricamento catalogo…"
+
+msgid "Checking local books & space…"
+msgstr "Verifica libri locali e spazio…"
+
+msgid "Downloading…"
+msgstr "Download in corso…"
+
+msgid "Completed"
+msgstr "Completato"
+
+msgid "Cancelled"
+msgstr "Annullato"
+
+msgid "Error"
+msgstr "Errore"
