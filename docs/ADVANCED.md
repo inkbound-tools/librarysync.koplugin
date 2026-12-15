@@ -17,7 +17,7 @@ Choose the server that fits your setup:
 
 | Option | Best for | Features & Usage |
 | :--- | :--- | :--- |
-| [**librarysync-server**](https://github.com/pierspad/librarysync-server) *(recommended)* | Most users, NAS/Docker/Podman setups | Full Web UI with cover previews, inline reader preview, e-reader capacity presets, drag-to-select curation, **KOReader Pairing** (`client.json` / `lsync://...` generator), Docker/GHCR images, and `systemd` support. |
+| [**librarysync-server**](https://github.com/inkbound-tools/librarysync-server) *(recommended)* | Most users, NAS/Docker/Podman setups | Full Web UI with cover previews, inline reader preview, e-reader capacity presets, drag-to-select curation, **KOReader Pairing** (`client.json` / `lsync://...` generator), Docker/GHCR images, and `systemd` support. |
 | **Bundled lightweight CLI server** ([`server/library_server.py`](../server/library_server.py)) | Minimal zero-dependency Python hosts | Single-script server (`python3 server/library_server.py start ~/Books`, zero `pip` packages) with built-in Web GUI, LAN/Tailscale URLs, token & `lsync://...` output (`--write-client-json client.json` optional). See [`server/`](../server/) for `Dockerfile`, `docker-compose.example.yml`, `server.example.json`, and `library-sync.service.example`. |
 
 ## Performance & Safety Details

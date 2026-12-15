@@ -1,6 +1,6 @@
 {
   "branches": ["main", { "name": "dev", "prerelease": "dev" }],
-  "repositoryUrl": "https://github.com/pierspad/librarysync.koplugin.git",
+  "repositoryUrl": "https://github.com/inkbound-tools/librarysync.koplugin.git",
   "tagFormat": "v${version}",
   "plugins": [
     ["@semantic-release/commit-analyzer", { "preset": "conventionalcommits" }],
