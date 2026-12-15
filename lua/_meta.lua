@@ -5,6 +5,6 @@ return {
     description = _(
         "Mirror a curated folder from your book server onto KOReader with SHA-256 verification and sidecar backup."
     ),
-    version = "v0.5.1",
+    version = "v0.6.0",
     author = "pierspad",
 }
