@@ -403,3 +403,138 @@ msgstr ""
 
 msgid "unknown"
 msgstr ""
+
+msgid "Updater state directory unavailable."
+msgstr ""
+
+msgid "Failed to check GitHub releases: "
+msgstr ""
+
+msgid "Empty response from GitHub releases API."
+msgstr ""
+
+msgid "Invalid release metadata received."
+msgstr ""
+
+msgid "Release asset ZIP not found for tag: "
+msgstr ""
+
+msgid "Unable to inspect extracted plugin files."
+msgstr ""
+
+msgid "Invalid Lua file in update package: "
+msgstr ""
+
+msgid "Updates can only install into an installed librarysync.koplugin folder."
+msgstr ""
+
+msgid "Git checkout detected; update via git pull instead."
+msgstr ""
+
+msgid "Invalid plugin installation path."
+msgstr ""
+
+msgid "Failed to download update package: "
+msgstr ""
+
+msgid "Downloaded update ZIP has an unexpected size."
+msgstr ""
+
+msgid "Downloaded ZIP size does not match GitHub release asset."
+msgstr ""
+
+msgid "Failed to extract update ZIP archive."
+msgstr ""
+
+msgid "Incomplete plugin archive: main.lua missing."
+msgstr ""
+
+msgid "Incomplete plugin archive; missing: "
+msgstr ""
+
+msgid "Unable to prepare plugin directory for replacement."
+msgstr ""
+
+msgid "Unable to swap updated plugin files; restored previous version."
+msgstr ""
+
+msgid "Sync crashed or interrupted; KOReader stayed safe. Retry to resume."
+msgstr ""
+
+msgid "Connecting Wi-Fi…"
+msgstr ""
+
+msgid "Fetching catalog…"
+msgstr ""
+
+msgid "Checking local books & space…"
+msgstr ""
+
+msgid "Downloading…"
+msgstr ""
+
+msgid "Completed"
+msgstr ""
+
+msgid "Cancelled"
+msgstr ""
+
+msgid "Error"
+msgstr ""
+
+msgid "Sync plugin crashed safely (%s); retry to resume."
+msgstr ""
+
+msgid "Unable to start connection test."
+msgstr ""
+
+msgid "2 (Balanced, recommended)"
+msgstr ""
+
+msgid "4 (Maximum)"
+msgstr ""
+
+msgid "Auto-check for plugin updates"
+msgstr ""
+
+msgid "Check for updates (%s)"
+msgstr ""
+
+msgid "Unable to determine Library Sync plugin folder."
+msgstr ""
+
+msgid "Downloading Library Sync %s…"
+msgstr ""
+
+msgid "Unable to start update installer."
+msgstr ""
+
+msgid "Library Sync %s installed. Restart KOReader now to apply the update?"
+msgstr ""
+
+msgid "Restart"
+msgstr ""
+
+msgid "Later"
+msgstr ""
+
+msgid "Update failed: "
+msgstr ""
+
+msgid "New Library Sync update available: %s → %s"
+msgstr ""
+
+msgid "Update now"
+msgstr ""
+
+msgid "Checking for Library Sync updates…"
+msgstr ""
+
+msgid "Unable to check for updates."
+msgstr ""
+
+msgid "Update check failed: "
+msgstr ""
+
+msgid "Library Sync is up to date (%s)."
+msgstr ""

@@ -32,6 +32,7 @@ function SyncEngine:new(opts)
     obj.status_path = obj.state_dir .. "/status.txt"
     obj.active_curl_path = obj.state_dir .. "/active-curl.pid"
     obj.curl_conf_path = obj.state_dir .. "/curl.conf"
+    obj.result_path = obj.state_dir .. "/result.txt"
     setmetatable(obj, self)
     return obj
 end
@@ -243,6 +244,37 @@ function SyncEngine:cancelActiveCurl()
         killProcessIfMatching(pid)
     end
     os.remove(self.active_curl_path)
+end
+
+function SyncEngine:cancelActiveCurlAsync()
+    local pids = {}
+    local raw = Util.readFile(self.active_curl_path, 4096) or ""
+    for pid in raw:gmatch("(%d+)") do
+        pids[#pids + 1] = pid
+    end
+    if self.lfs and self.lfs.dir then
+        local ok_dir, iter, dir_obj = pcall(self.lfs.dir, self.state_dir)
+        if ok_dir and iter then
+            for fname in iter, dir_obj do
+                if fname:match("^slot%-%d+%.pid$") then
+                    local slot_path = self.state_dir .. "/" .. fname
+                    local spid = (Util.readFile(slot_path, 64) or ""):match("(%d+)")
+                    if spid then
+                        pids[#pids + 1] = spid
+                    end
+                    os.remove(slot_path)
+                elseif fname:match("^slot%-%d+%.rc") then
+                    os.remove(self.state_dir .. "/" .. fname)
+                end
+            end
+        end
+    end
+    os.remove(self.active_curl_path)
+    if #pids > 0 then
+        local plist = table.concat(pids, " ")
+        os.execute("( kill -TERM " .. plist .. " 2>/dev/null; sleep 1; kill -KILL " .. plist
+            .. " 2>/dev/null ) >/dev/null 2>&1 </dev/null &")
+    end
 end
 
 function SyncEngine:curlConfig(token)

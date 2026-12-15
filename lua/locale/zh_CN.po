@@ -407,3 +407,138 @@ msgstr "未设置"
 
 msgid "unknown"
 msgstr "未知"
+
+msgid "Updater state directory unavailable."
+msgstr "更新器状态目录不可用。"
+
+msgid "Failed to check GitHub releases: "
+msgstr "检查 GitHub 发布版本失败："
+
+msgid "Empty response from GitHub releases API."
+msgstr "GitHub 发布 API 返回空响应。"
+
+msgid "Invalid release metadata received."
+msgstr "收到的发布元数据无效。"
+
+msgid "Release asset ZIP not found for tag: "
+msgstr "未找到该标签的 ZIP 发布包："
+
+msgid "Unable to inspect extracted plugin files."
+msgstr "无法检查解压后的插件文件。"
+
+msgid "Invalid Lua file in update package: "
+msgstr "更新包中的 Lua 文件无效："
+
+msgid "Updates can only install into an installed librarysync.koplugin folder."
+msgstr "只能更新已安装的 librarysync.koplugin 目录。"
+
+msgid "Git checkout detected; update via git pull instead."
+msgstr "检测到 Git 仓库；请使用 git pull 更新。"
+
+msgid "Invalid plugin installation path."
+msgstr "无效的插件安装路径。"
+
+msgid "Failed to download update package: "
+msgstr "下载更新包失败："
+
+msgid "Downloaded update ZIP has an unexpected size."
+msgstr "下载的更新 ZIP 大小异常。"
+
+msgid "Downloaded ZIP size does not match GitHub release asset."
+msgstr "下载的 ZIP 大小与 GitHub 发布资源不匹配。"
+
+msgid "Failed to extract update ZIP archive."
+msgstr "解压更新 ZIP 压缩包失败。"
+
+msgid "Incomplete plugin archive: main.lua missing."
+msgstr "压缩包不完整：缺少 main.lua。"
+
+msgid "Incomplete plugin archive; missing: "
+msgstr "压缩包不完整；缺少："
+
+msgid "Unable to prepare plugin directory for replacement."
+msgstr "无法准备插件目录进行替换。"
+
+msgid "Unable to swap updated plugin files; restored previous version."
+msgstr "无法替换插件文件；已恢复先前版本。"
+
+msgid "Sync crashed or interrupted; KOReader stayed safe. Retry to resume."
+msgstr "同步异常中断，但 KOReader 未受影响。重试即可继续。"
+
+msgid "Connecting Wi-Fi…"
+msgstr "正在连接 Wi-Fi…"
+
+msgid "Fetching catalog…"
+msgstr "正在获取书单…"
+
+msgid "Checking local books & space…"
+msgstr "正在检查本地书籍与空间…"
+
+msgid "Downloading…"
+msgstr "正在下载…"
+
+msgid "Completed"
+msgstr "已完成"
+
+msgid "Cancelled"
+msgstr "已取消"
+
+msgid "Error"
+msgstr "错误"
+
+msgid "Sync plugin crashed safely (%s); retry to resume."
+msgstr "插件安全异常退出 (%s)；重试即可继续。"
+
+msgid "Unable to start connection test."
+msgstr "无法启动连接测试。"
+
+msgid "2 (Balanced, recommended)"
+msgstr "2（均衡，推荐）"
+
+msgid "4 (Maximum)"
+msgstr "4（最大）"
+
+msgid "Auto-check for plugin updates"
+msgstr "自动检查插件更新"
+
+msgid "Check for updates (%s)"
+msgstr "检查更新 (%s)"
+
+msgid "Unable to determine Library Sync plugin folder."
+msgstr "无法确定 Library Sync 插件目录。"
+
+msgid "Downloading Library Sync %s…"
+msgstr "正在下载 Library Sync %s…"
+
+msgid "Unable to start update installer."
+msgstr "无法启动更新安装程序。"
+
+msgid "Library Sync %s installed. Restart KOReader now to apply the update?"
+msgstr "已安装 Library Sync %s。是否立即重启 KOReader 以应用更新？"
+
+msgid "Restart"
+msgstr "立即重启"
+
+msgid "Later"
+msgstr "稍后"
+
+msgid "Update failed: "
+msgstr "更新失败："
+
+msgid "New Library Sync update available: %s → %s"
+msgstr "发现 Library Sync 新版本：%s → %s"
+
+msgid "Update now"
+msgstr "立即更新"
+
+msgid "Checking for Library Sync updates…"
+msgstr "正在检查 Library Sync 更新…"
+
+msgid "Unable to check for updates."
+msgstr "无法检查更新。"
+
+msgid "Update check failed: "
+msgstr "检查更新失败："
+
+msgid "Library Sync is up to date (%s)."
+msgstr "Library Sync 已是最新版本 (%s)。"

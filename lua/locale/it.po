@@ -428,3 +428,117 @@ msgstr "Annullato"
 
 msgid "Error"
 msgstr "Errore"
+
+msgid "Updater state directory unavailable."
+msgstr "Cartella di stato dell'updater non disponibile."
+
+msgid "Failed to check GitHub releases: "
+msgstr "Controllo release GitHub fallito: "
+
+msgid "Empty response from GitHub releases API."
+msgstr "Risposta vuota dall'API release di GitHub."
+
+msgid "Invalid release metadata received."
+msgstr "Metadati della release non validi."
+
+msgid "Release asset ZIP not found for tag: "
+msgstr "Archivio ZIP della release non trovato per: "
+
+msgid "Unable to inspect extracted plugin files."
+msgstr "Impossibile verificare i file estratti del plugin."
+
+msgid "Invalid Lua file in update package: "
+msgstr "File Lua non valido nel pacchetto di aggiornamento: "
+
+msgid "Updates can only install into an installed librarysync.koplugin folder."
+msgstr "Gli aggiornamenti possono essere installati solo in una cartella librarysync.koplugin."
+
+msgid "Git checkout detected; update via git pull instead."
+msgstr "Cartella Git rilevata; aggiorna tramite git pull."
+
+msgid "Invalid plugin installation path."
+msgstr "Percorso di installazione del plugin non valido."
+
+msgid "Failed to download update package: "
+msgstr "Download dell'aggiornamento fallito: "
+
+msgid "Downloaded update ZIP has an unexpected size."
+msgstr "Lo ZIP scaricato ha una dimensione non valida."
+
+msgid "Downloaded ZIP size does not match GitHub release asset."
+msgstr "La dimensione dello ZIP non corrisponde alla release GitHub."
+
+msgid "Failed to extract update ZIP archive."
+msgstr "Estrazione dell'archivio ZIP fallita."
+
+msgid "Incomplete plugin archive: main.lua missing."
+msgstr "Archivio plugin incompleto: main.lua mancante."
+
+msgid "Incomplete plugin archive; missing: "
+msgstr "Archivio plugin incompleto; manca: "
+
+msgid "Unable to prepare plugin directory for replacement."
+msgstr "Impossibile preparare la cartella del plugin per la sostituzione."
+
+msgid "Unable to swap updated plugin files; restored previous version."
+msgstr "Sostituzione file fallita; versione precedente ripristinata."
+
+msgid "Sync crashed or interrupted; KOReader stayed safe. Retry to resume."
+msgstr "Sync interrotto o in crash; KOReader è al sicuro. Riprova per riprendere."
+
+msgid "Sync plugin crashed safely (%s); retry to resume."
+msgstr "Plugin andato in errore sicuro (%s); riprova per riprendere."
+
+msgid "Unable to start connection test."
+msgstr "Impossibile avviare il test di connessione."
+
+msgid "2 (Balanced, recommended)"
+msgstr "2 (Bilanciato, consigliato)"
+
+msgid "4 (Maximum)"
+msgstr "4 (Massimo)"
+
+msgid "Auto-check for plugin updates"
+msgstr "Controlla automaticamente gli aggiornamenti"
+
+msgid "Check for updates (%s)"
+msgstr "Aggiorna Library Sync (%s)"
+
+msgid "Unable to determine Library Sync plugin folder."
+msgstr "Impossibile individuare la cartella di Library Sync."
+
+msgid "Downloading Library Sync %s…"
+msgstr "Download Library Sync %s…"
+
+msgid "Unable to start update installer."
+msgstr "Impossibile avviare l'installazione dell'aggiornamento."
+
+msgid "Library Sync %s installed. Restart KOReader now to apply the update?"
+msgstr "Library Sync %s installato. Riavviare KOReader ora per applicarlo?"
+
+msgid "Restart"
+msgstr "Riavvia"
+
+msgid "Later"
+msgstr "Più tardi"
+
+msgid "Update failed: "
+msgstr "Aggiornamento fallito: "
+
+msgid "New Library Sync update available: %s → %s"
+msgstr "Nuovo aggiornamento Library Sync disponibile: %s → %s"
+
+msgid "Update now"
+msgstr "Aggiorna ora"
+
+msgid "Checking for Library Sync updates…"
+msgstr "Ricerca aggiornamenti Library Sync…"
+
+msgid "Unable to check for updates."
+msgstr "Impossibile cercare aggiornamenti."
+
+msgid "Update check failed: "
+msgstr "Controllo aggiornamenti fallito: "
+
+msgid "Library Sync is up to date (%s)."
+msgstr "Library Sync è già aggiornato (%s)."

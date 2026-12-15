@@ -407,3 +407,138 @@ msgstr "не задано"
 
 msgid "unknown"
 msgstr "неизвестно"
+
+msgid "Updater state directory unavailable."
+msgstr "Каталог состояния обновления недоступен."
+
+msgid "Failed to check GitHub releases: "
+msgstr "Не удалось проверить релизы GitHub: "
+
+msgid "Empty response from GitHub releases API."
+msgstr "Пустой ответ от API релизов GitHub."
+
+msgid "Invalid release metadata received."
+msgstr "Получены некорректные метаданные релиза."
+
+msgid "Release asset ZIP not found for tag: "
+msgstr "ZIP-архив релиза не найден для тега: "
+
+msgid "Unable to inspect extracted plugin files."
+msgstr "Не удалось проверить распакованные файлы плагина."
+
+msgid "Invalid Lua file in update package: "
+msgstr "Некорректный Lua-файл в обновлении: "
+
+msgid "Updates can only install into an installed librarysync.koplugin folder."
+msgstr "Обновления устанавливаются только в каталог librarysync.koplugin."
+
+msgid "Git checkout detected; update via git pull instead."
+msgstr "Обнаружен Git-репозиторий; обновите через git pull."
+
+msgid "Invalid plugin installation path."
+msgstr "Некорректный путь установки плагина."
+
+msgid "Failed to download update package: "
+msgstr "Не удалось скачать пакет обновления: "
+
+msgid "Downloaded update ZIP has an unexpected size."
+msgstr "Загруженный ZIP-архив имеет неожиданный размер."
+
+msgid "Downloaded ZIP size does not match GitHub release asset."
+msgstr "Размер ZIP не совпадает с файлом релиза GitHub."
+
+msgid "Failed to extract update ZIP archive."
+msgstr "Не удалось распаковать ZIP-архив."
+
+msgid "Incomplete plugin archive: main.lua missing."
+msgstr "Неполный архив: отсутствует main.lua."
+
+msgid "Incomplete plugin archive; missing: "
+msgstr "Неполный архив; отсутствует: "
+
+msgid "Unable to prepare plugin directory for replacement."
+msgstr "Не удалось подготовить каталог плагина к замене."
+
+msgid "Unable to swap updated plugin files; restored previous version."
+msgstr "Не удалось заменить файлы; восстановлена прежняя версия."
+
+msgid "Sync crashed or interrupted; KOReader stayed safe. Retry to resume."
+msgstr "Синхронизация прервана; KOReader не пострадал. Повторите попытку."
+
+msgid "Connecting Wi-Fi…"
+msgstr "Подключение к Wi-Fi…"
+
+msgid "Fetching catalog…"
+msgstr "Загрузка каталога…"
+
+msgid "Checking local books & space…"
+msgstr "Проверка локальных книг и места…"
+
+msgid "Downloading…"
+msgstr "Загрузка…"
+
+msgid "Completed"
+msgstr "Завершено"
+
+msgid "Cancelled"
+msgstr "Отменено"
+
+msgid "Error"
+msgstr "Ошибка"
+
+msgid "Sync plugin crashed safely (%s); retry to resume."
+msgstr "Сбой плагина перехвачен (%s); повторите попытку."
+
+msgid "Unable to start connection test."
+msgstr "Не удалось запустить проверку соединения."
+
+msgid "2 (Balanced, recommended)"
+msgstr "2 (Сбалансировано, рекомендуется)"
+
+msgid "4 (Maximum)"
+msgstr "4 (Максимум)"
+
+msgid "Auto-check for plugin updates"
+msgstr "Автопроверка обновлений плагина"
+
+msgid "Check for updates (%s)"
+msgstr "Проверить обновления (%s)"
+
+msgid "Unable to determine Library Sync plugin folder."
+msgstr "Не удалось определить папку плагина."
+
+msgid "Downloading Library Sync %s…"
+msgstr "Загрузка Library Sync %s…"
+
+msgid "Unable to start update installer."
+msgstr "Не удалось запустить установщик обновления."
+
+msgid "Library Sync %s installed. Restart KOReader now to apply the update?"
+msgstr "Library Sync %s установлен. Перезапустить KOReader сейчас?"
+
+msgid "Restart"
+msgstr "Перезапустить"
+
+msgid "Later"
+msgstr "Позже"
+
+msgid "Update failed: "
+msgstr "Ошибка обновления: "
+
+msgid "New Library Sync update available: %s → %s"
+msgstr "Доступно обновление Library Sync: %s → %s"
+
+msgid "Update now"
+msgstr "Обновить сейчас"
+
+msgid "Checking for Library Sync updates…"
+msgstr "Поиск обновлений Library Sync…"
+
+msgid "Unable to check for updates."
+msgstr "Не удалось проверить обновления."
+
+msgid "Update check failed: "
+msgstr "Не удалось проверить обновления: "
+
+msgid "Library Sync is up to date (%s)."
+msgstr "У вас актуальная версия Library Sync (%s)."

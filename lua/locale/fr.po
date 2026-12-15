@@ -407,3 +407,138 @@ msgstr "non défini"
 
 msgid "unknown"
 msgstr "inconnu"
+
+msgid "Updater state directory unavailable."
+msgstr "Répertoire d'état de mise à jour indisponible."
+
+msgid "Failed to check GitHub releases: "
+msgstr "Échec de vérification des versions GitHub : "
+
+msgid "Empty response from GitHub releases API."
+msgstr "Réponse vide de l'API GitHub."
+
+msgid "Invalid release metadata received."
+msgstr "Métadonnées de version invalides reçues."
+
+msgid "Release asset ZIP not found for tag: "
+msgstr "Archive ZIP introuvable pour le tag : "
+
+msgid "Unable to inspect extracted plugin files."
+msgstr "Impossible d'inspecter les fichiers extraits du plugin."
+
+msgid "Invalid Lua file in update package: "
+msgstr "Fichier Lua invalide dans le paquet : "
+
+msgid "Updates can only install into an installed librarysync.koplugin folder."
+msgstr "Les mises à jour nécessitent un dossier librarysync.koplugin installé."
+
+msgid "Git checkout detected; update via git pull instead."
+msgstr "Dépôt Git détecté ; mettez à jour via git pull."
+
+msgid "Invalid plugin installation path."
+msgstr "Chemin d'installation du plugin invalide."
+
+msgid "Failed to download update package: "
+msgstr "Échec du téléchargement de la mise à jour : "
+
+msgid "Downloaded update ZIP has an unexpected size."
+msgstr "Taille inattendue pour l'archive ZIP téléchargée."
+
+msgid "Downloaded ZIP size does not match GitHub release asset."
+msgstr "La taille du ZIP ne correspond pas à la release GitHub."
+
+msgid "Failed to extract update ZIP archive."
+msgstr "Échec de l'extraction de l'archive ZIP."
+
+msgid "Incomplete plugin archive: main.lua missing."
+msgstr "Archive incomplète : main.lua manquant."
+
+msgid "Incomplete plugin archive; missing: "
+msgstr "Archive incomplète ; manquant : "
+
+msgid "Unable to prepare plugin directory for replacement."
+msgstr "Impossible de préparer le dossier du plugin."
+
+msgid "Unable to swap updated plugin files; restored previous version."
+msgstr "Remplacement impossible ; version précédente restaurée."
+
+msgid "Sync crashed or interrupted; KOReader stayed safe. Retry to resume."
+msgstr "Synchronisation interrompue ; KOReader reste sain. Réessayez."
+
+msgid "Connecting Wi-Fi…"
+msgstr "Connexion Wi-Fi…"
+
+msgid "Fetching catalog…"
+msgstr "Récupération du catalogue…"
+
+msgid "Checking local books & space…"
+msgstr "Vérification des livres et de l'espace…"
+
+msgid "Downloading…"
+msgstr "Téléchargement…"
+
+msgid "Completed"
+msgstr "Terminé"
+
+msgid "Cancelled"
+msgstr "Annulé"
+
+msgid "Error"
+msgstr "Erreur"
+
+msgid "Sync plugin crashed safely (%s); retry to resume."
+msgstr "Erreur du plugin interceptée (%s) ; réessayez."
+
+msgid "Unable to start connection test."
+msgstr "Impossible de lancer le test de connexion."
+
+msgid "2 (Balanced, recommended)"
+msgstr "2 (Équilibré, recommandé)"
+
+msgid "4 (Maximum)"
+msgstr "4 (Maximum)"
+
+msgid "Auto-check for plugin updates"
+msgstr "Vérifier les mises à jour automatiquement"
+
+msgid "Check for updates (%s)"
+msgstr "Rechercher des mises à jour (%s)"
+
+msgid "Unable to determine Library Sync plugin folder."
+msgstr "Impossible de localiser le dossier du plugin."
+
+msgid "Downloading Library Sync %s…"
+msgstr "Téléchargement de Library Sync %s…"
+
+msgid "Unable to start update installer."
+msgstr "Impossible de lancer l'installation de mise à jour."
+
+msgid "Library Sync %s installed. Restart KOReader now to apply the update?"
+msgstr "Library Sync %s installé. Redémarrer KOReader maintenant ?"
+
+msgid "Restart"
+msgstr "Redémarrer"
+
+msgid "Later"
+msgstr "Plus tard"
+
+msgid "Update failed: "
+msgstr "Échec de la mise à jour : "
+
+msgid "New Library Sync update available: %s → %s"
+msgstr "Nouvelle mise à jour disponible : %s → %s"
+
+msgid "Update now"
+msgstr "Mettre à jour"
+
+msgid "Checking for Library Sync updates…"
+msgstr "Recherche de mises à jour…"
+
+msgid "Unable to check for updates."
+msgstr "Impossible de vérifier les mises à jour."
+
+msgid "Update check failed: "
+msgstr "Échec de vérification : "
+
+msgid "Library Sync is up to date (%s)."
+msgstr "Library Sync est à jour (%s)."

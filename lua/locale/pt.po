@@ -407,3 +407,138 @@ msgstr "não definido"
 
 msgid "unknown"
 msgstr "desconhecido"
+
+msgid "Updater state directory unavailable."
+msgstr "Diretório de estado do atualizador indisponível."
+
+msgid "Failed to check GitHub releases: "
+msgstr "Falha ao verificar lançamentos no GitHub: "
+
+msgid "Empty response from GitHub releases API."
+msgstr "Resposta vazia da API do GitHub."
+
+msgid "Invalid release metadata received."
+msgstr "Metadados de lançamento inválidos recebidos."
+
+msgid "Release asset ZIP not found for tag: "
+msgstr "Ficheiro ZIP não encontrado para a tag: "
+
+msgid "Unable to inspect extracted plugin files."
+msgstr "Não foi possível inspecionar os ficheiros extraídos."
+
+msgid "Invalid Lua file in update package: "
+msgstr "Ficheiro Lua inválido no pacote: "
+
+msgid "Updates can only install into an installed librarysync.koplugin folder."
+msgstr "As atualizações só podem ser instaladas na pasta librarysync.koplugin."
+
+msgid "Git checkout detected; update via git pull instead."
+msgstr "Repositório Git detetado; atualize via git pull."
+
+msgid "Invalid plugin installation path."
+msgstr "Caminho de instalação da extensão inválido."
+
+msgid "Failed to download update package: "
+msgstr "Falha ao transferir a atualização: "
+
+msgid "Downloaded update ZIP has an unexpected size."
+msgstr "O ficheiro ZIP transferido tem um tamanho inesperado."
+
+msgid "Downloaded ZIP size does not match GitHub release asset."
+msgstr "O tamanho do ZIP não coincide com o do GitHub."
+
+msgid "Failed to extract update ZIP archive."
+msgstr "Falha ao extrair o arquivo ZIP."
+
+msgid "Incomplete plugin archive: main.lua missing."
+msgstr "Arquivo incompleto: falta main.lua."
+
+msgid "Incomplete plugin archive; missing: "
+msgstr "Arquivo incompleto; em falta: "
+
+msgid "Unable to prepare plugin directory for replacement."
+msgstr "Não foi possível preparar a pasta da extensão."
+
+msgid "Unable to swap updated plugin files; restored previous version."
+msgstr "Falha ao substituir ficheiros; versão anterior restaurada."
+
+msgid "Sync crashed or interrupted; KOReader stayed safe. Retry to resume."
+msgstr "Sincronização interrompida; KOReader seguro. Tente novamente."
+
+msgid "Connecting Wi-Fi…"
+msgstr "A ligar Wi-Fi…"
+
+msgid "Fetching catalog…"
+msgstr "A obter catálogo…"
+
+msgid "Checking local books & space…"
+msgstr "A verificar livros locais e espaço…"
+
+msgid "Downloading…"
+msgstr "A transferir…"
+
+msgid "Completed"
+msgstr "Concluído"
+
+msgid "Cancelled"
+msgstr "Cancelado"
+
+msgid "Error"
+msgstr "Erro"
+
+msgid "Sync plugin crashed safely (%s); retry to resume."
+msgstr "Erro no plugin contido (%s); tente novamente."
+
+msgid "Unable to start connection test."
+msgstr "Não foi possível iniciar o teste de ligação."
+
+msgid "2 (Balanced, recommended)"
+msgstr "2 (Equilibrado, recomendado)"
+
+msgid "4 (Maximum)"
+msgstr "4 (Máximo)"
+
+msgid "Auto-check for plugin updates"
+msgstr "Procurar atualizações automaticamente"
+
+msgid "Check for updates (%s)"
+msgstr "Procurar atualizações (%s)"
+
+msgid "Unable to determine Library Sync plugin folder."
+msgstr "Não foi possível localizar a pasta do plugin."
+
+msgid "Downloading Library Sync %s…"
+msgstr "A transferir Library Sync %s…"
+
+msgid "Unable to start update installer."
+msgstr "Não foi possível iniciar o instalador."
+
+msgid "Library Sync %s installed. Restart KOReader now to apply the update?"
+msgstr "Library Sync %s instalado. Reiniciar o KOReader agora?"
+
+msgid "Restart"
+msgstr "Reiniciar"
+
+msgid "Later"
+msgstr "Mais tarde"
+
+msgid "Update failed: "
+msgstr "Falha na atualização: "
+
+msgid "New Library Sync update available: %s → %s"
+msgstr "Nova atualização disponível: %s → %s"
+
+msgid "Update now"
+msgstr "Atualizar agora"
+
+msgid "Checking for Library Sync updates…"
+msgstr "A procurar atualizações…"
+
+msgid "Unable to check for updates."
+msgstr "Não foi possível verificar atualizações."
+
+msgid "Update check failed: "
+msgstr "Falha ao procurar atualizações: "
+
+msgid "Library Sync is up to date (%s)."
+msgstr "Library Sync está atualizado (%s)."

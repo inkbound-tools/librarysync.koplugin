@@ -407,3 +407,138 @@ msgstr "nicht festgelegt"
 
 msgid "unknown"
 msgstr "unbekannt"
+
+msgid "Updater state directory unavailable."
+msgstr "Updater-Statusverzeichnis nicht verfügbar."
+
+msgid "Failed to check GitHub releases: "
+msgstr "GitHub-Releases konnten nicht geprüft werden: "
+
+msgid "Empty response from GitHub releases API."
+msgstr "Leere Antwort von der GitHub-API."
+
+msgid "Invalid release metadata received."
+msgstr "Ungültige Release-Metadaten empfangen."
+
+msgid "Release asset ZIP not found for tag: "
+msgstr "ZIP-Asset für Tag nicht gefunden: "
+
+msgid "Unable to inspect extracted plugin files."
+msgstr "Entpackte Plugin-Dateien konnten nicht geprüft werden."
+
+msgid "Invalid Lua file in update package: "
+msgstr "Ungültige Lua-Datei im Update-Paket: "
+
+msgid "Updates can only install into an installed librarysync.koplugin folder."
+msgstr "Updates können nur in einen installierten librarysync.koplugin-Ordner eingespielt werden."
+
+msgid "Git checkout detected; update via git pull instead."
+msgstr "Git-Checkout erkannt; bitte per git pull aktualisieren."
+
+msgid "Invalid plugin installation path."
+msgstr "Ungültiger Plugin-Installationspfad."
+
+msgid "Failed to download update package: "
+msgstr "Download des Update-Pakets fehlgeschlagen: "
+
+msgid "Downloaded update ZIP has an unexpected size."
+msgstr "Heruntergeladenes Update-ZIP hat eine unerwartete Größe."
+
+msgid "Downloaded ZIP size does not match GitHub release asset."
+msgstr "ZIP-Größe stimmt nicht mit GitHub-Release überein."
+
+msgid "Failed to extract update ZIP archive."
+msgstr "Update-ZIP konnte nicht entpackt werden."
+
+msgid "Incomplete plugin archive: main.lua missing."
+msgstr "Unvollständiges Archiv: main.lua fehlt."
+
+msgid "Incomplete plugin archive; missing: "
+msgstr "Unvollständiges Archiv; fehlt: "
+
+msgid "Unable to prepare plugin directory for replacement."
+msgstr "Plugin-Verzeichnis konnte nicht vorbereitet werden."
+
+msgid "Unable to swap updated plugin files; restored previous version."
+msgstr "Update fehlgeschlagen; vorherige Version wiederhergestellt."
+
+msgid "Sync crashed or interrupted; KOReader stayed safe. Retry to resume."
+msgstr "Sync abgestürzt oder unterbrochen; KOReader blieb stabil. Erneut versuchen."
+
+msgid "Connecting Wi-Fi…"
+msgstr "WLAN wird verbunden…"
+
+msgid "Fetching catalog…"
+msgstr "Katalog wird geladen…"
+
+msgid "Checking local books & space…"
+msgstr "Prüfe lokale Bücher & Speicher…"
+
+msgid "Downloading…"
+msgstr "Wird heruntergeladen…"
+
+msgid "Completed"
+msgstr "Abgeschlossen"
+
+msgid "Cancelled"
+msgstr "Abgebrochen"
+
+msgid "Error"
+msgstr "Fehler"
+
+msgid "Sync plugin crashed safely (%s); retry to resume."
+msgstr "Plugin-Fehler abgefangen (%s); erneut versuchen."
+
+msgid "Unable to start connection test."
+msgstr "Verbindungstest konnte nicht gestartet werden."
+
+msgid "2 (Balanced, recommended)"
+msgstr "2 (Ausgewogen, empfohlen)"
+
+msgid "4 (Maximum)"
+msgstr "4 (Maximum)"
+
+msgid "Auto-check for plugin updates"
+msgstr "Automatisch nach Plugin-Updates suchen"
+
+msgid "Check for updates (%s)"
+msgstr "Nach Updates suchen (%s)"
+
+msgid "Unable to determine Library Sync plugin folder."
+msgstr "Plugin-Ordner konnte nicht ermittelt werden."
+
+msgid "Downloading Library Sync %s…"
+msgstr "Lade Library Sync %s herunter…"
+
+msgid "Unable to start update installer."
+msgstr "Update-Installation konnte nicht gestartet werden."
+
+msgid "Library Sync %s installed. Restart KOReader now to apply the update?"
+msgstr "Library Sync %s installiert. KOReader jetzt neu starten?"
+
+msgid "Restart"
+msgstr "Neu starten"
+
+msgid "Later"
+msgstr "Später"
+
+msgid "Update failed: "
+msgstr "Update fehlgeschlagen: "
+
+msgid "New Library Sync update available: %s → %s"
+msgstr "Neues Library Sync-Update verfügbar: %s → %s"
+
+msgid "Update now"
+msgstr "Jetzt aktualisieren"
+
+msgid "Checking for Library Sync updates…"
+msgstr "Suche nach Library Sync-Updates…"
+
+msgid "Unable to check for updates."
+msgstr "Update-Prüfung fehlgeschlagen."
+
+msgid "Update check failed: "
+msgstr "Update-Prüfung fehlgeschlagen: "
+
+msgid "Library Sync is up to date (%s)."
+msgstr "Library Sync ist aktuell (%s)."

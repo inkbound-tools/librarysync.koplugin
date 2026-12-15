@@ -407,3 +407,138 @@ msgstr "未設定"
 
 msgid "unknown"
 msgstr "不明"
+
+msgid "Updater state directory unavailable."
+msgstr "アップデーター状態ディレクトリが利用できません。"
+
+msgid "Failed to check GitHub releases: "
+msgstr "GitHub リリースの確認に失敗しました: "
+
+msgid "Empty response from GitHub releases API."
+msgstr "GitHub API からの応答が空です。"
+
+msgid "Invalid release metadata received."
+msgstr "無効なリリースメタデータを受信しました。"
+
+msgid "Release asset ZIP not found for tag: "
+msgstr "タグの ZIP アセットが見つかりません: "
+
+msgid "Unable to inspect extracted plugin files."
+msgstr "展開されたプラグインファイルを検査できません。"
+
+msgid "Invalid Lua file in update package: "
+msgstr "更新パッケージ内の Lua ファイルが無効です: "
+
+msgid "Updates can only install into an installed librarysync.koplugin folder."
+msgstr "更新はインストール済みの librarysync.koplugin フォルダにのみ適用できます。"
+
+msgid "Git checkout detected; update via git pull instead."
+msgstr "Git チェックアウトが検出されました。git pull で更新してください。"
+
+msgid "Invalid plugin installation path."
+msgstr "プラグインのインストールパスが無効です。"
+
+msgid "Failed to download update package: "
+msgstr "更新パッケージのダウンロードに失敗しました: "
+
+msgid "Downloaded update ZIP has an unexpected size."
+msgstr "ダウンロードした更新 ZIP のサイズが不正です。"
+
+msgid "Downloaded ZIP size does not match GitHub release asset."
+msgstr "ZIP サイズが GitHub リリースアセットと一致しません。"
+
+msgid "Failed to extract update ZIP archive."
+msgstr "更新 ZIP アーカイブの展開に失敗しました。"
+
+msgid "Incomplete plugin archive: main.lua missing."
+msgstr "不完全なアーカイブ: main.lua がありません。"
+
+msgid "Incomplete plugin archive; missing: "
+msgstr "不完全なアーカイブ、不足ファイル: "
+
+msgid "Unable to prepare plugin directory for replacement."
+msgstr "プラグインディレクトリを置換準備できませんでした。"
+
+msgid "Unable to swap updated plugin files; restored previous version."
+msgstr "ファイルの置換に失敗したため、旧バージョンを復元しました。"
+
+msgid "Sync crashed or interrupted; KOReader stayed safe. Retry to resume."
+msgstr "同期が中断またはクラッシュしましたが KOReader は正常です。再試行してください。"
+
+msgid "Connecting Wi-Fi…"
+msgstr "Wi-Fi に接続中…"
+
+msgid "Fetching catalog…"
+msgstr "カタログを取得中…"
+
+msgid "Checking local books & space…"
+msgstr "ローカル書籍と空き容量を確認中…"
+
+msgid "Downloading…"
+msgstr "ダウンロード中…"
+
+msgid "Completed"
+msgstr "完了"
+
+msgid "Cancelled"
+msgstr "キャンセル済み"
+
+msgid "Error"
+msgstr "エラー"
+
+msgid "Sync plugin crashed safely (%s); retry to resume."
+msgstr "同期プラグインが安全に停止しました (%s)。再試行してください。"
+
+msgid "Unable to start connection test."
+msgstr "接続テストを開始できませんでした。"
+
+msgid "2 (Balanced, recommended)"
+msgstr "2 (バランス・推奨)"
+
+msgid "4 (Maximum)"
+msgstr "4 (最大)"
+
+msgid "Auto-check for plugin updates"
+msgstr "プラグインの更新を自動確認"
+
+msgid "Check for updates (%s)"
+msgstr "アップデートを確認 (%s)"
+
+msgid "Unable to determine Library Sync plugin folder."
+msgstr "Library Sync プラグインフォルダを特定できません。"
+
+msgid "Downloading Library Sync %s…"
+msgstr "Library Sync %s をダウンロード中…"
+
+msgid "Unable to start update installer."
+msgstr "アップデートインストーラーを開始できませんでした。"
+
+msgid "Library Sync %s installed. Restart KOReader now to apply the update?"
+msgstr "Library Sync %s をインストールしました。KOReader を今すぐ再起動しますか？"
+
+msgid "Restart"
+msgstr "再起動"
+
+msgid "Later"
+msgstr "あとで"
+
+msgid "Update failed: "
+msgstr "アップデートに失敗しました: "
+
+msgid "New Library Sync update available: %s → %s"
+msgstr "Library Sync の新しいアップデートがあります: %s → %s"
+
+msgid "Update now"
+msgstr "今すぐ更新"
+
+msgid "Checking for Library Sync updates…"
+msgstr "Library Sync の更新を確認中…"
+
+msgid "Unable to check for updates."
+msgstr "更新を確認できませんでした。"
+
+msgid "Update check failed: "
+msgstr "更新チェックに失敗しました: "
+
+msgid "Library Sync is up to date (%s)."
+msgstr "Library Sync は最新です (%s)。"

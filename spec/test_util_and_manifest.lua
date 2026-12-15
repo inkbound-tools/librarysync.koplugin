@@ -254,13 +254,22 @@ for idx, lang in ipairs(langs) do
     end
 end
 
--- 9. Anti-freeze & Trapper wake/FD guards in main.lua & ls_sync.lua
+-- 9. Anti-freeze pipe-less subprocess & updater checks
 local main_src = assert(Util.readFile("./lua/main.lua", 1048576))
 local sync_src = assert(Util.readFile("./lua/ls_sync.lua", 1048576))
 assert(main_src:find("setDirty%(\"all\", \"full\"%)") ~= nil, "main.lua must force full e-ink refresh")
 assert(main_src:find("last_status_changed_at") ~= nil, "main.lua must track stalled sync watchdog")
+assert(main_src:find("runInSubProcess%(.-,%s*false%)") ~= nil, "main.lua must spawn subprocesses without pipe")
+assert(main_src:find("dismissableRunInSubprocess") == nil, "main.lua must not use blocking Trapper pipe runner")
+assert(sync_src:find("cancelActiveCurlAsync") ~= nil, "ls_sync.lua must expose non-blocking cancelActiveCurlAsync")
 assert(sync_src:find("CLOSE_LOW_FDS") ~= nil, "ls_sync.lua must close inherited low FDs on background curl")
 assert(sync_src:find("isPidAlive") ~= nil, "ls_sync.lua must monitor download slot wrapper PIDs")
+
+local Updater = require("ls_updater")
+assert(Updater.isNewer("v0.6.0", "v0.5.1") == true)
+assert(Updater.isNewer("v0.5.1", "v0.5.1") == false)
+assert(Updater.isNewer("v0.5.0", "0.5.1") == false)
+assert(Updater.isNewer("1.0.0", "v0.9.9") == true)
 
 os.execute("rm -rf " .. quote(temp))
 print("LuaJIT unit tests passed")

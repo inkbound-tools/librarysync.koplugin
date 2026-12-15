@@ -3,18 +3,21 @@ local Dispatcher = require("dispatcher")
 local Device = require("device")
 local PluginLoader = require("pluginloader")
 local PluginShare = require("pluginshare")
+local ConfirmBox = require("ui/widget/confirmbox")
 local InfoMessage = require("ui/widget/infomessage")
 local InputDialog = require("ui/widget/inputdialog")
-local Trapper = require("ui/trapper")
 local UIManager = require("ui/uimanager")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local NetworkMgr = require("ui/network/manager")
+local ffiutil = require("ffi/util")
 local Json = require("json")
 local lfs = require("libs/libkoreader-lfs")
+local Meta = require("_meta")
 local _ = require("ls_i18n")
 
 local Config = require("ls_config")
 local SyncEngine = require("ls_sync")
+local Updater = require("ls_updater")
 local Util = require("ls_util")
 
 local GiB = 1024 * 1024 * 1024
@@ -51,6 +54,10 @@ local LibrarySync = WidgetContainer:extend{
     name = "librarysync",
     is_doc_only = false,
     busy = false,
+    sync_pid = nil,
+    update_busy = false,
+    plugin_dir = nil,
+    cancelled_by_user = false,
     suspended_abort = false,
     previous_pause_auto_suspend = false,
     previous_kindle_prevent_ss = false,
@@ -69,17 +76,22 @@ local LibrarySync = WidgetContainer:extend{
 function LibrarySync:recoverStaleState()
     if self.engine then
         pcall(function() self.engine:cleanupCurlConfig() end)
+        pcall(function() os.remove(self.engine.result_path) end)
+    end
+    if self.plugin_dir then
+        pcall(Updater.cleanupBackup, self.plugin_dir)
     end
     if self.wake_lock_path and self.engine and self.engine:existingSize(self.wake_lock_path) then
         os.remove(self.wake_lock_path)
         if Device:isKindle() and not PluginShare.keepalive then
-            os.execute("lipc-set-prop com.lab126.powerd preventScreenSaver 0 >/dev/null 2>&1")
+            os.execute("lipc-set-prop com.lab126.powerd preventScreenSaver 0 >/dev/null 2>&1 </dev/null &")
         end
     end
 end
 
 function LibrarySync:init()
     self.state_dir = Config.stateDir(DataStorage:getSettingsDir())
+    self.plugin_dir = Updater.detectPluginDir()
     self.wake_lock_path = self.state_dir .. "/.wake_lock"
     self.settings = G_reader_settings:readSetting("librarysync") or {}
     self.engine = self:buildEngine(self.settings)
@@ -93,6 +105,16 @@ function LibrarySync:init()
         title = _("Sync library now"),
         general = true,
     })
+    if self.settings.auto_update ~= false then
+        local last_chk = tonumber(self.settings.last_update_check) or 0
+        if (os.time() - last_chk) >= 86400 then
+            UIManager:scheduleIn(6, function()
+                if not self.busy and not self.update_busy and NetworkMgr:isConnected() then
+                    self:checkForUpdates(false)
+                end
+            end)
+        end
+    end
 end
 
 function LibrarySync:saveSettings()
@@ -168,10 +190,116 @@ local function checkBatteryForBytes(bytes_to_process, battery_state)
     return true
 end
 
-function LibrarySync:updateProgress(progress)
+function LibrarySync:collectSubprocess(pid)
+    if not pid then
+        return
+    end
+    local tries = 0
+    local function poll()
+        tries = tries + 1
+        local ok, done = pcall(ffiutil.isSubProcessDone, pid)
+        if not ok or done or tries >= 15 then
+            return
+        end
+        UIManager:scheduleIn(2, poll)
+    end
+    UIManager:scheduleIn(2, poll)
+end
+
+function LibrarySync:completeSubprocessSync(config)
+    local payload = self.engine and Util.readFile(self.engine.result_path, 65536) or nil
+    if self.engine and self.engine.result_path then
+        os.remove(self.engine.result_path)
+        os.remove(self.engine.result_path .. ".tmp")
+    end
+    self:finish()
+    self:closeMessage()
+    if self.suspended_abort then
+        self.suspended_abort = false
+        return
+    end
+    if self.cancelled_by_user then
+        self.cancelled_by_user = false
+        return
+    end
+    local marker, detail
+    if type(payload) == "string" then
+        marker, detail = payload:match("^(%u+)\n(.*)$")
+    end
+    if marker == "OK" then
+        local count_str, bytes_str, lib_id = detail:match("^([^\n]+)\n([^\n]+)\n([^\n]+)$")
+        local count_num = tonumber(count_str or detail) or self.engine.total_files
+        local bytes_num = tonumber(bytes_str) or self.engine.total_bytes
+        if lib_id and lib_id ~= "" and (not self.settings.library_id or self.settings.library_id == "") then
+            self.settings.library_id = lib_id
+            self:saveSettings()
+        end
+        self.engine.total_files = count_num
+        self.engine.total_bytes = bytes_num
+        self.engine.completed_files = count_num
+        self.engine.completed_bytes = bytes_num
+        self.engine:writeStatus("complete")
+        self:showMessage(string.format(_("Sync complete: %s books."), tostring(count_num)), 8)
+    else
+        os.remove(self.engine.manifest_path .. ".incoming")
+        if self.engine then
+            pcall(function()
+                self.engine:postServerStatus("error", nil, tostring(detail or "subproccess crashed"),
+                    config and config.base_urls and config.base_urls[1])
+            end)
+        end
+        local message = (marker == "ERROR" and detail ~= "") and detail or _("Sync crashed or interrupted; KOReader stayed safe. Retry to resume.")
+        self.engine:writeStatus("error", nil, message)
+        self:showMessage(message, 10)
+    end
+    if UIManager.setDirty then
+        UIManager:setDirty("all", "full")
+    end
+end
+
+function LibrarySync:abortActiveSync(mode)
+    if mode == "suspend" then
+        self.suspended_abort = true
+    else
+        self.cancelled_by_user = true
+    end
+    local pid = self.sync_pid
+    self.sync_pid = nil
+    if pid then
+        pcall(ffiutil.terminateSubProcess, pid)
+        self:collectSubprocess(pid)
+    end
+    if self.engine then
+        pcall(function()
+            self.engine:cancelActiveCurlAsync()
+            os.remove(self.engine.manifest_path .. ".incoming")
+            os.remove(self.engine.result_path)
+            os.remove(self.engine.result_path .. ".tmp")
+            self.engine:writeStatus("cancelled", nil, "paused; partial downloads can resume")
+        end)
+    end
+    self:closeMessage()
+    self:finish()
+    if mode ~= "suspend" then
+        self:showMessage(_("Sync paused. Downloaded books & partial files are saved; sync again to resume."), 10)
+        if UIManager.setDirty then
+            UIManager:setDirty("all", "full")
+        end
+    end
+end
+
+function LibrarySync:updateProgress(progress, config)
     if not self.busy or self.message_widget ~= progress then
         self.progress_timer = nil
         return
+    end
+    if self.sync_pid then
+        local ok_chk, done = pcall(ffiutil.isSubProcessDone, self.sync_pid)
+        if ok_chk and done then
+            self.sync_pid = nil
+            self:completeSubprocessSync(config)
+            return
+        end
     end
     local raw = Util.readFile(self.engine.status_path, 4096) or ""
     local now_t = os.time()
@@ -179,21 +307,7 @@ function LibrarySync:updateProgress(progress)
         self.last_status_raw = raw
         self.last_status_changed_at = now_t
     elseif (self.last_status_changed_at or 0) > 0 and (now_t - self.last_status_changed_at) > 660 then
-        local dismiss = progress and progress.dismiss_callback
-        pcall(function()
-            if self.engine then
-                self.engine:cancelActiveCurl()
-                self.engine:writeStatus("cancelled", nil, "sync stalled; partial downloads saved")
-                self.engine:postServerStatus("cancelled", nil, "sync stalled")
-            end
-        end)
-        if type(dismiss) == "function" then
-            pcall(dismiss)
-        else
-            self:closeMessage()
-            self:finish()
-            self:showMessage(_("Sync paused. Downloaded books & partial files are saved; sync again to resume."), 10)
-        end
+        self:abortActiveSync("watchdog")
         return
     end
     local state = raw:match("state=([^\n]+)") or ""
@@ -242,10 +356,10 @@ function LibrarySync:updateProgress(progress)
         progress:setProgressText(table.concat(lines, "\n"))
     end
     local timer_fn = function()
-        self:updateProgress(progress)
+        self:updateProgress(progress, config)
     end
     self.progress_timer = timer_fn
-    UIManager:scheduleIn(2, timer_fn)
+    UIManager:scheduleIn(1, timer_fn)
 end
 
 function LibrarySync:keepAwake(enabled)
@@ -261,7 +375,7 @@ function LibrarySync:keepAwake(enabled)
                     self.engine:ensureStateDir()
                     Util.writeFile(self.wake_lock_path, tostring(os.time()) .. "\n")
                 end
-                os.execute("lipc-set-prop com.lab126.powerd preventScreenSaver 1 >/dev/null 2>&1")
+                os.execute("lipc-set-prop com.lab126.powerd preventScreenSaver 1 >/dev/null 2>&1 </dev/null &")
             end
         end
         self.wake_prevented = true
@@ -271,7 +385,7 @@ function LibrarySync:keepAwake(enabled)
                 os.remove(self.wake_lock_path)
             end
             if not self.previous_kindle_prevent_ss and not PluginShare.keepalive then
-                os.execute("lipc-set-prop com.lab126.powerd preventScreenSaver 0 >/dev/null 2>&1")
+                os.execute("lipc-set-prop com.lab126.powerd preventScreenSaver 0 >/dev/null 2>&1 </dev/null &")
             end
             self.previous_kindle_prevent_ss = false
         end
@@ -302,18 +416,7 @@ end
 
 function LibrarySync:onSuspend()
     if self.busy and self.engine then
-        self.suspended_abort = true
-        local dismiss = self.message_widget and self.message_widget.dismiss_callback
-        pcall(function()
-            self.engine:cancelActiveCurl()
-            self.engine:writeStatus("cancelled", nil, "paused before suspend; partial downloads can resume")
-            self.engine:postServerStatus("cancelled", nil, "paused before suspend")
-        end)
-        self:closeMessage()
-        self:finish()
-        if type(dismiss) == "function" then
-            pcall(dismiss)
-        end
+        self:abortActiveSync("suspend")
     end
 end
 
@@ -375,7 +478,9 @@ function LibrarySync:doSync()
         return
     end
     self.busy = true
+    self.cancelled_by_user = false
     self.suspended_abort = false
+    self.sync_pid = nil
     self.last_status_raw = ""
     self.last_status_changed_at = os.time()
     self.wifi_was_on = NetworkMgr:isWifiOn()
@@ -410,93 +515,68 @@ function LibrarySync:doSync()
             local battery_state = readBatterySnapshot()
             self.engine:writeStatus("fetching-manifest")
             self:closeMessage()
+            os.remove(self.engine.result_path)
+            os.remove(self.engine.result_path .. ".tmp")
 
             local progress = SyncProgressMessage:new{
                 width = math.floor(Device.screen:getWidth() * 0.78),
                 text = _("Checking connection and library…"),
             }
+            progress.dismiss_callback = function()
+                self:abortActiveSync("user")
+            end
             self.message_widget = progress
             UIManager:show(progress)
-            self:updateProgress(progress)
             UIManager:forceRePaint()
             self:keepAwake(true)
 
-            local wrapped, wrap_err = pcall(function()
-                Trapper:wrap(function()
-                    local completed, payload = Trapper:dismissableRunInSubprocess(function()
-                        local manifest, incoming = self.engine:fetchManifest(config)
-                        if not manifest then
-                            return "ERROR\n" .. tostring(incoming)
-                        end
-                        if manifest.total_bytes > config.max_bytes then
-                            os.remove(incoming)
-                            return "ERROR\n" .. _("Library exceeds the configured size limit. No files were modified.")
-                        end
-                        local success, detail = self.engine:sync(config, manifest, incoming, function(bytes_needed)
-                            return checkBatteryForBytes(bytes_needed, battery_state)
-                        end)
-                        if success then
-                            return "OK\n" .. tostring(detail) .. "\n"
-                                .. tostring(manifest.total_bytes) .. "\n" .. tostring(manifest.library_id)
-                        end
-                        self.engine:postServerStatus("error", nil, tostring(detail))
+            local child_fn = function()
+                local out_payload = nil
+                local ok_call, err_call = xpcall(function()
+                    local manifest, incoming = self.engine:fetchManifest(config)
+                    if not manifest then
+                        out_payload = "ERROR\n" .. tostring(incoming)
+                        return
+                    end
+                    if manifest.total_bytes > config.max_bytes then
                         os.remove(incoming)
-                        return "ERROR\n" .. tostring(detail)
-                    end, progress, true)
-                    if not completed then
-                        self.engine:cancelActiveCurl()
-                        self.engine:postServerStatus("cancelled", nil, "cancelled", config.base_urls and config.base_urls[1])
-                    end
-                    self:finish()
-                    self:closeMessage()
-                    if not completed then
-                        self.engine:writeStatus("cancelled", nil, "paused by user; partial downloads can resume")
-                        self:showMessage(_("Sync paused. Downloaded books & partial files are saved; sync again to resume."), 10)
+                        out_payload = "ERROR\n" .. _("Library exceeds the configured size limit. No files were modified.")
                         return
                     end
-                    if self.suspended_abort then
-                        self.suspended_abort = false
+                    local success, detail = self.engine:sync(config, manifest, incoming, function(bytes_needed)
+                        return checkBatteryForBytes(bytes_needed, battery_state)
+                    end)
+                    if success then
+                        out_payload = "OK\n" .. tostring(detail) .. "\n"
+                            .. tostring(manifest.total_bytes) .. "\n" .. tostring(manifest.library_id)
                         return
                     end
-                    local marker, detail
-                    if type(payload) == "string" then
-                        marker, detail = payload:match("^(%u+)\n(.*)$")
-                    end
-                    if marker == "OK" then
-                        local count_str, bytes_str, lib_id = detail:match("^([^\n]+)\n([^\n]+)\n([^\n]+)$")
-                        local count_num = tonumber(count_str or detail) or self.engine.total_files
-                        local bytes_num = tonumber(bytes_str) or self.engine.total_bytes
-                        if lib_id and lib_id ~= "" and (not self.settings.library_id or self.settings.library_id == "") then
-                            self.settings.library_id = lib_id
-                            self:saveSettings()
-                        end
-                        self.engine.total_files = count_num
-                        self.engine.total_bytes = bytes_num
-                        self.engine.completed_files = count_num
-                        self.engine.completed_bytes = bytes_num
-                        self.engine:writeStatus("complete")
-                        self:showMessage(string.format(_("Sync complete: %s books."), tostring(count_num)), 8)
-                        if UIManager.setDirty then
-                            UIManager:setDirty("all", "full")
-                        end
-                    else
-                        os.remove(self.engine.manifest_path .. ".incoming")
-                        local message = marker == "ERROR" and detail or _("Subprocess failed; retry to resume.")
-                        self.engine:writeStatus("error", nil, message)
-                        self:showMessage(message, 10)
-                        if UIManager.setDirty then
-                            UIManager:setDirty("all", "full")
-                        end
-                    end
-                end)
-            end)
-            if not wrapped then
+                    self.engine:postServerStatus("error", nil, tostring(detail))
+                    os.remove(incoming)
+                    out_payload = "ERROR\n" .. tostring(detail)
+                end, debug.traceback)
+                if not ok_call then
+                    local short_err = tostring(err_call or "unknown error"):match("^([^\n]+)") or "unknown error"
+                    out_payload = "ERROR\n" .. string.format(_("Sync plugin crashed safely (%s); retry to resume."), short_err)
+                end
+                local rtmp = self.engine.result_path .. ".tmp"
+                if Util.writeFile(rtmp, out_payload or "ERROR\nUnexpected subprocess exit.") then
+                    os.rename(rtmp, self.engine.result_path)
+                end
+                os.exit(0)
+            end
+
+            local pid = ffiutil.runInSubProcess(child_fn, false)
+            if not pid then
                 self:finish()
                 self:closeMessage()
                 os.remove(self.engine.manifest_path .. ".incoming")
-                self.engine:writeStatus("error", nil, tostring(wrap_err))
+                self.engine:writeStatus("error", nil, "unable to fork sync subprocess")
                 self:showMessage(_("Error starting sync. Retry to resume."), 10)
+                return
             end
+            self.sync_pid = pid
+            self:updateProgress(progress, config)
         end)
     end
 
@@ -559,7 +639,9 @@ function LibrarySync:testConnection()
         return
     end
     self.busy = true
+    self.cancelled_by_user = false
     self.suspended_abort = false
+    self.sync_pid = nil
     self.last_status_raw = ""
     self.last_status_changed_at = os.time()
     self.wifi_was_on = NetworkMgr:isWifiOn()
@@ -585,39 +667,65 @@ function LibrarySync:testConnection()
             config.curl_path = curl_path
 
             self:closeMessage()
+            local res_path = self.state_dir .. "/probe-result.txt"
+            os.remove(res_path)
+            os.remove(res_path .. ".tmp")
+
             local probe_widget = SyncProgressMessage:new{
                 text = _("Testing connection to book server…"),
             }
+            probe_widget.dismiss_callback = function()
+                self:abortActiveSync("user")
+            end
             self.message_widget = probe_widget
             UIManager:show(probe_widget)
             UIManager:forceRePaint()
 
-            local wrapped, wrap_err = pcall(function()
-                Trapper:wrap(function()
-                    local completed, payload = Trapper:dismissableRunInSubprocess(function()
-                        local manifest, incoming = self.engine:fetchManifest(config)
-                        if type(incoming) == "string" and incoming:sub(1, 1) == "/" then
-                            os.remove(incoming)
-                        end
-                        if not manifest then
-                            return "ERROR\n" .. tostring(incoming)
-                        end
-                        local free = self.engine:diskAvailable()
-                        return "OK\n" .. tostring(#manifest.files) .. "\n"
-                            .. tostring(manifest.total_bytes) .. "\n" .. tostring(free or 0)
-                    end, probe_widget, true)
-                    if not completed then
-                        self.engine:cancelActiveCurl()
+            local pid = ffiutil.runInSubProcess(function()
+                local out_payload = nil
+                local ok_c, err_c = xpcall(function()
+                    local manifest, incoming = self.engine:fetchManifest(config)
+                    if type(incoming) == "string" and incoming:sub(1, 1) == "/" then
+                        os.remove(incoming)
                     end
-                    self:finish()
-                    self:closeMessage()
-                    if not completed then
+                    if not manifest then
+                        out_payload = "ERROR\n" .. tostring(incoming)
                         return
                     end
-                    local marker, detail = "", ""
-                    if type(payload) == "string" then
-                        marker, detail = payload:match("^(%u+)\n(.*)$")
-                    end
+                    local free = self.engine:diskAvailable()
+                    out_payload = "OK\n" .. tostring(#manifest.files) .. "\n"
+                        .. tostring(manifest.total_bytes) .. "\n" .. tostring(free or 0)
+                end, debug.traceback)
+                if not ok_c then
+                    local short_err = tostring(err_c or "unknown error"):match("^([^\n]+)") or "unknown error"
+                    out_payload = "ERROR\n" .. short_err
+                end
+                local tmp = res_path .. ".tmp"
+                if Util.writeFile(tmp, out_payload or "ERROR\nProbe subprocess failed.") then
+                    os.rename(tmp, res_path)
+                end
+                os.exit(0)
+            end, false)
+            if not pid then
+                self:finish()
+                self:closeMessage()
+                self:showMessage(_("Unable to start connection test."), 8)
+                return
+            end
+            self.sync_pid = pid
+            local function pollProbe()
+                if not self.busy or self.sync_pid ~= pid then
+                    return
+                end
+                local ok_d, done = pcall(ffiutil.isSubProcessDone, pid)
+                if not ok_d or done then
+                    self.sync_pid = nil
+                    local payload = Util.readFile(res_path, 4096) or ""
+                    os.remove(res_path)
+                    os.remove(res_path .. ".tmp")
+                    self:finish()
+                    self:closeMessage()
+                    local marker, detail = payload:match("^(%u+)\n(.*)$")
                     if marker == "OK" then
                         local count_s, total_s, free_s = detail:match("^([^\n]+)\n([^\n]+)\n([^\n]+)$")
                         local total_gib = (tonumber(total_s) or 0) / GiB
@@ -627,15 +735,16 @@ function LibrarySync:testConnection()
                             tonumber(count_s) or 0, total_gib, free_gib
                         ), 10)
                     else
-                        self:showMessage(marker == "ERROR" and detail or _("Subprocess failed; retry to resume."), 10)
+                        self:showMessage(
+                            (marker == "ERROR" and detail ~= "") and detail or _("Subprocess failed; retry to resume."),
+                            10
+                        )
                     end
-                end)
-            end)
-            if not wrapped then
-                self:finish()
-                self:closeMessage()
-                self:showMessage(tostring(wrap_err), 10)
+                    return
+                end
+                UIManager:scheduleIn(0.4, pollProbe)
             end
+            UIManager:scheduleIn(0.4, pollProbe)
         end)
     end
 
@@ -860,7 +969,7 @@ function LibrarySync:addToMainMenu(menu_items)
                     },
                     {
                         text_func = function()
-                            local n = tonumber(self.settings.parallel_downloads) or 4
+                            local n = tonumber(self.settings.parallel_downloads) or 2
                             return string.format(_("Parallel downloads: %d"), n)
                         end,
                         sub_item_table = parallel_items,
@@ -927,10 +1036,187 @@ function LibrarySync:addToMainMenu(menu_items)
                             self:saveSettings()
                         end,
                     },
+                    {
+                        text = _("Auto-check for plugin updates"),
+                        checked_func = function()
+                            return self.settings.auto_update ~= false
+                        end,
+                        callback = function()
+                            self.settings.auto_update = self.settings.auto_update == false
+                            self:saveSettings()
+                        end,
+                    },
                 },
+            },
+            {
+                text_func = function()
+                    return string.format(_("Check for updates (%s)"), tostring(Meta.version or "dev"))
+                end,
+                callback = function()
+                    self:checkForUpdates(true)
+                end,
             },
         },
     }
+end
+
+function LibrarySync:installUpdate(release)
+    if self.update_busy or self.busy then
+        return
+    end
+    local pdir = self.plugin_dir or Updater.detectPluginDir()
+    if not pdir then
+        self:showMessage(_("Unable to determine Library Sync plugin folder."), 6)
+        return
+    end
+    self.update_busy = true
+    local res_path = self.state_dir .. "/update-install.txt"
+    os.remove(res_path)
+    os.remove(res_path .. ".tmp")
+    self:showMessage(string.format(_("Downloading Library Sync %s…"), tostring(release.tag)), 0)
+    UIManager:forceRePaint()
+
+    local pid = ffiutil.runInSubProcess(function()
+        local ok, err = Updater.downloadAndInstall(release, pdir, self.state_dir, lfs)
+        local tmp = res_path .. ".tmp"
+        local body = ok and ("OK\n" .. tostring(release.tag)) or ("ERR\n" .. tostring(err))
+        if Util.writeFile(tmp, body) then
+            os.rename(tmp, res_path)
+        end
+        os.exit(0)
+    end, false)
+    if not pid then
+        self.update_busy = false
+        self:showMessage(_("Unable to start update installer."), 6)
+        return
+    end
+    local function poll()
+        local ok_d, done = pcall(ffiutil.isSubProcessDone, pid)
+        if not ok_d or done then
+            local raw = Util.readFile(res_path, 4096) or ""
+            os.remove(res_path)
+            self.update_busy = false
+            self:closeMessage()
+            local status, msg = raw:match("^(%u+)\n(.*)$")
+            if status == "OK" then
+                UIManager:show(ConfirmBox:new{
+                    text = string.format(
+                        _("Library Sync %s installed. Restart KOReader now to apply the update?"),
+                        tostring(msg)
+                    ),
+                    ok_text = _("Restart"),
+                    cancel_text = _("Later"),
+                    ok_callback = function()
+                        UIManager:restartKOReader()
+                    end,
+                })
+            else
+                self:showMessage(_("Update failed: ") .. tostring(msg or raw or "unknown error"), 8)
+            end
+            return
+        end
+        UIManager:scheduleIn(0.5, poll)
+    end
+    UIManager:scheduleIn(0.5, poll)
+end
+
+function LibrarySync:promptUpdateAvailable(release)
+    local cur = tostring(Meta.version or "dev")
+    local notes = tostring(release.notes or "")
+    if #notes > 700 then
+        notes = notes:sub(1, 700) .. "…"
+    end
+    local msg = string.format(_("New Library Sync update available: %s → %s"), cur, tostring(release.tag))
+    if notes ~= "" then
+        msg = msg .. "\n\n" .. notes
+    end
+    UIManager:show(ConfirmBox:new{
+        text = msg,
+        ok_text = _("Update now"),
+        cancel_text = _("Later"),
+        ok_callback = function()
+            self:installUpdate(release)
+        end,
+    })
+end
+
+function LibrarySync:checkForUpdates(manual)
+    if self.update_busy or self.busy then
+        return
+    end
+    self.update_busy = true
+    local res_path = self.state_dir .. "/update-check.json"
+    os.remove(res_path)
+    os.remove(res_path .. ".tmp")
+
+    local function runCheck()
+        if manual then
+            self:showMessage(_("Checking for Library Sync updates…"), 0)
+            UIManager:forceRePaint()
+        end
+        local pid = ffiutil.runInSubProcess(function()
+            local rel, err = Updater.fetchLatestRelease(self.state_dir, Json)
+            local payload = rel and { ok = true, release = rel } or { ok = false, err = tostring(err) }
+            local enc_ok, raw = pcall(Json.encode, payload)
+            if enc_ok and raw then
+                local tmp = res_path .. ".tmp"
+                if Util.writeFile(tmp, raw) then
+                    os.rename(tmp, res_path)
+                end
+            end
+            os.exit(0)
+        end, false)
+        if not pid then
+            self.update_busy = false
+            if manual then
+                self:showMessage(_("Unable to check for updates."), 6)
+            end
+            return
+        end
+        local function poll()
+            local ok_d, done = pcall(ffiutil.isSubProcessDone, pid)
+            if not ok_d or done then
+                local raw = Util.readFile(res_path, 262144) or ""
+                os.remove(res_path)
+                self.update_busy = false
+                if manual then
+                    self:closeMessage()
+                end
+                self.settings.last_update_check = os.time()
+                self:saveSettings()
+                local dec_ok, res = pcall(Json.decode, raw)
+                if not dec_ok or type(res) ~= "table" or not res.ok or type(res.release) ~= "table" then
+                    if manual then
+                        self:showMessage(_("Update check failed: ") .. tostring(res and res.err or "network error"), 8)
+                    end
+                    return
+                end
+                if Updater.isNewer(res.release.tag, Meta.version) then
+                    self:promptUpdateAvailable(res.release)
+                elseif manual then
+                    self:showMessage(
+                        string.format(_("Library Sync is up to date (%s)."), tostring(Meta.version or "unknown")),
+                        5
+                    )
+                end
+                return
+            end
+            UIManager:scheduleIn(0.5, poll)
+        end
+        UIManager:scheduleIn(0.5, poll)
+    end
+
+    if NetworkMgr:isConnected() then
+        runCheck()
+    elseif manual then
+        local result = NetworkMgr:turnOnWifiAndWaitForConnection(runCheck)
+        if result == false then
+            self.update_busy = false
+            self:showMessage(_("Unable to connect Wi-Fi."), 6)
+        end
+    else
+        self.update_busy = false
+    end
 end
 
 function LibrarySync:onLibrarySyncRun()
