@@ -1,4 +1,4 @@
-# Library Sync for KOReader
+# <img src="icon.png" alt="" height="42" align="absmiddle"> Library Sync for KOReader
 
 [![Release](https://img.shields.io/github/v/release/inkbound-tools/librarysync.koplugin)](https://github.com/inkbound-tools/librarysync.koplugin/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/inkbound-tools/librarysync.koplugin/ci.yaml?label=CI)](https://github.com/inkbound-tools/librarysync.koplugin/actions/workflows/ci.yaml)
