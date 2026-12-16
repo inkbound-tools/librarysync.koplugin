@@ -10,6 +10,8 @@
 Fast offline folder sync plugin for [KOReader](https://github.com/koreader/koreader) (Kindle, Kobo, Boox) paired with [**librarysync-server**](https://github.com/inkbound-tools/librarysync-server).
 Mirror selected books over Wi-Fi or Tailscale with one tap—no OPDS, Calibre, or USB cable required.
 
+[How Library Sync decides which books stay on your reader](https://pierspad.com/en/projects/2026-12-16-librarysync-koreader/)
+
 ## Quick Start
 
 1. **Install plugin:** Download `librarysync.koplugin-<version>.zip` from [Releases](https://github.com/inkbound-tools/librarysync.koplugin/releases/latest), unzip it into `koreader/plugins/`, and restart KOReader.
